@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 describe('Deploy script', () => {
-  function runDeploy(options: { failFirstSsh?: boolean; missingCandidate?: boolean; composeImage?: string; sameImage?: boolean } = {}) {
+  function runDeploy(options: { failFirstSsh?: boolean; missingCandidate?: boolean; composeImage?: string; sameImage?: boolean; staleAfterUp?: boolean; staleAfterRecreate?: boolean } = {}) {
     const directory = mkdtempSync(join(tmpdir(), 'taavoni-deploy-'))
     const dockerLog = join(directory, 'docker.log')
     const sshLog = join(directory, 'ssh.log')
@@ -20,6 +20,24 @@ describe('Deploy script', () => {
         '  echo "$COMPOSE_IMAGE"',
         '  exit 0',
         'fi',
+        'if [ "$1" = compose ] && [ "$2" = ps ]; then',
+        '  echo test-container',
+        '  exit 0',
+        'fi',
+        'if [ "$1" = compose ] && [ "$2" = up ]; then',
+        '  case " $* " in',
+        '    *" --force-recreate "*)',
+        '      if [ "$STALE_AFTER_RECREATE" != 1 ]; then cp "$LATEST_IMAGE_FILE" "$RUNNING_IMAGE_FILE"; fi ;;',
+        '    *)',
+        '      if [ "$STALE_AFTER_UP" != 1 ] || [ -e "$FIRST_UP_DONE" ]; then cp "$LATEST_IMAGE_FILE" "$RUNNING_IMAGE_FILE"; fi',
+        '      touch "$FIRST_UP_DONE" ;;',
+        '  esac',
+        '  exit 0',
+        'fi',
+        'if [ "$1" = inspect ]; then',
+        '  cat "$RUNNING_IMAGE_FILE"',
+        '  exit 0',
+        'fi',
         'if [ "$1" = image ] && [ "$2" = inspect ]; then',
         '  if [ "$5" = "$CANDIDATE_IMAGE" ]; then',
         '    if [ "$MISSING_CANDIDATE" = 1 ]; then exit 1; fi',
@@ -29,10 +47,16 @@ describe('Deploy script', () => {
         '  fi',
         '  exit 0',
         'fi',
+        'if [ "$1" = image ] && [ "$2" = tag ]; then',
+        '  if [ "$3" = "$CANDIDATE_IMAGE" ] && [ "$SAME_IMAGE" != 1 ]; then echo sha256:new > "$LATEST_IMAGE_FILE";',
+        '  else echo sha256:old > "$LATEST_IMAGE_FILE"; fi',
+        'fi',
         'exit 0',
       ].join('\n'),
       { mode: 0o755 },
     )
+    writeFileSync(join(directory, 'latest-image'), 'sha256:old\n')
+    writeFileSync(join(directory, 'running-image'), 'sha256:old\n')
     writeFileSync(
       join(directory, 'ssh'),
       [
@@ -64,6 +88,11 @@ describe('Deploy script', () => {
           SAME_IMAGE: options.sameImage ? '1' : '0',
           FAIL_FIRST_SSH: options.failFirstSsh ? '1' : '0',
           MISSING_CANDIDATE: options.missingCandidate ? '1' : '0',
+          STALE_AFTER_UP: options.staleAfterUp ? '1' : '0',
+          STALE_AFTER_RECREATE: options.staleAfterRecreate ? '1' : '0',
+          LATEST_IMAGE_FILE: join(directory, 'latest-image'),
+          RUNNING_IMAGE_FILE: join(directory, 'running-image'),
+          FIRST_UP_DONE: join(directory, 'first-up-done'),
           DEPLOY_HOST: 'localhost',
           DEPLOY_USER: 'test',
           SSH_KNOWN_HOSTS_FILE: join(directory, 'known-hosts'),
@@ -94,6 +123,8 @@ describe('Deploy script', () => {
     expect(sshCalls[0]).toContain('example/frontend:latest')
     expect(sshCalls[0]).toContain('docker compose up -d --remove-orphans --no-build --pull never --wait')
     expect(sshCalls[0]).not.toContain('docker compose pull')
+    expect(dockerCalls).toContain('inspect --format {{.Image}} test-container')
+    expect(dockerCalls.some((call) => call.includes('--force-recreate'))).toBe(false)
   })
 
   it('deploys only frontend when Compose also lists dependency images', () => {
@@ -109,6 +140,28 @@ describe('Deploy script', () => {
 
   it('restores the previous image when deployment fails', () => {
     const { status, dockerCalls, sshCalls } = runDeploy({ failFirstSsh: true })
+
+    expect(status).toBe(1)
+    expect(sshCalls).toHaveLength(2)
+    expect(dockerCalls).toContain('image tag sha256:old example/frontend:latest')
+    expect(dockerCalls).not.toContain('image rm sha256:old')
+  })
+
+  it('recreates only the frontend if Compose leaves the old image running', () => {
+    const { status, dockerCalls } = runDeploy({ staleAfterUp: true })
+
+    expect(status).toBe(0)
+    expect(dockerCalls).toContain(
+      'compose up -d --no-deps --force-recreate --no-build --pull never --wait --wait-timeout 300 frontend',
+    )
+    expect(dockerCalls).toContain('image rm sha256:old')
+  })
+
+  it('fails and restores the previous image when recreation remains stale', () => {
+    const { status, dockerCalls, sshCalls } = runDeploy({
+      staleAfterUp: true,
+      staleAfterRecreate: true,
+    })
 
     expect(status).toBe(1)
     expect(sshCalls).toHaveLength(2)

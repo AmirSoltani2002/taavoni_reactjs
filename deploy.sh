@@ -26,6 +26,7 @@ candidate_image_id="$(docker image inspect --format '{{.Id}}' "${candidate_image
 docker image tag "${candidate_image}" "${latest_image}"
 
 deploy() {
+  local expected_image_id="$1"
   ssh \
     -o BatchMode=yes \
     -o StrictHostKeyChecking=yes \
@@ -36,13 +37,23 @@ deploy() {
       { printf '%s' \"\$images\" | grep -Fxq \"${latest_image}\" || \
         printf '%s' \"\$images\" | grep -Fxq \"${IMAGE_REPOSITORY}\" || \
         { echo \"Expected ${latest_image} in Compose images; found: \$images\" >&2; exit 1; }; } && \
-      docker compose up -d --remove-orphans --no-build --pull never --wait --wait-timeout 300 ${DEPLOY_SERVICE}"
+      docker compose up -d --remove-orphans --no-build --pull never --wait --wait-timeout 300 ${DEPLOY_SERVICE} && \
+      container_id=\"\$(docker compose ps -q ${DEPLOY_SERVICE})\" && \
+      running_image_id=\"\$(docker inspect --format '{{.Image}}' \"\$container_id\")\" && \
+      if [ \"\$running_image_id\" != \"${expected_image_id}\" ]; then \
+        echo \"Recreating ${DEPLOY_SERVICE}: running image \$running_image_id differs from ${expected_image_id}\" >&2; \
+        docker compose up -d --no-deps --force-recreate --no-build --pull never --wait --wait-timeout 300 ${DEPLOY_SERVICE} && \
+        container_id=\"\$(docker compose ps -q ${DEPLOY_SERVICE})\" && \
+        running_image_id=\"\$(docker inspect --format '{{.Image}}' \"\$container_id\")\"; \
+      fi && \
+      { [ \"\$running_image_id\" = \"${expected_image_id}\" ] || \
+        { echo \"${DEPLOY_SERVICE} is still using \$running_image_id; expected ${expected_image_id}\" >&2; exit 1; }; }"
 }
 
-if ! deploy; then
+if ! deploy "${candidate_image_id}"; then
   if [ -n "${previous_image_id}" ]; then
     docker image tag "${previous_image_id}" "${latest_image}"
-    deploy || echo "Rollback deployment failed" >&2
+    deploy "${previous_image_id}" || echo "Rollback deployment failed" >&2
   fi
   exit 1
 fi
