@@ -64,10 +64,22 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    docker image inspect node:22-alpine >/dev/null
-                    docker image inspect nginx:1.27-alpine >/dev/null
-                    docker image tag node:22-alpine localhost/taavoni-node:22-alpine
-                    docker image tag nginx:1.27-alpine localhost/taavoni-nginx:1.27-alpine
+                    if ! docker image inspect localhost/taavoni-node:22-alpine >/dev/null 2>&1; then
+                      if docker image inspect node:22-alpine >/dev/null 2>&1; then
+                        docker image tag node:22-alpine localhost/taavoni-node:22-alpine
+                      else
+                        docker pull docker.arvancloud.ir/node:22-alpine
+                        docker image tag docker.arvancloud.ir/node:22-alpine localhost/taavoni-node:22-alpine
+                      fi
+                    fi
+                    if ! docker image inspect localhost/taavoni-nginx:1.27-alpine >/dev/null 2>&1; then
+                      if docker image inspect nginx:1.27-alpine >/dev/null 2>&1; then
+                        docker image tag nginx:1.27-alpine localhost/taavoni-nginx:1.27-alpine
+                      else
+                        docker pull docker.arvancloud.ir/nginx:1.27-alpine
+                        docker image tag docker.arvancloud.ir/nginx:1.27-alpine localhost/taavoni-nginx:1.27-alpine
+                      fi
+                    fi
                     docker build --pull=false \
                       --label org.opencontainers.image.revision="$GIT_COMMIT" \
                       --label org.opencontainers.image.source="$GIT_URL" \
