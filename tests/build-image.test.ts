@@ -62,6 +62,9 @@ describe('Build image', () => {
     expect(dockerCalls).not.toContain('pull docker.arvancloud.ir/nginx:1.27-alpine')
     expect(dockerCalls).toContain('image tag nginx:1.27-alpine localhost/taavoni-nginx:1.27-alpine')
     expect(dockerCalls.some((call) => call.startsWith('build --pull=false'))).toBe(true)
+    expect(dockerCalls.find((call) => call.startsWith('build --pull=false'))).toContain(
+      '--label org.opencontainers.image.version=123-abcdef0',
+    )
     expect(dockerCalls.join('\n')).not.toContain('docker.io')
   })
 
