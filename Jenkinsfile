@@ -64,34 +64,15 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    docker build --pull \
+                    docker image inspect node:22-alpine >/dev/null
+                    docker image inspect nginx:1.27-alpine >/dev/null
+                    docker image tag node:22-alpine localhost/taavoni-node:22-alpine
+                    docker image tag nginx:1.27-alpine localhost/taavoni-nginx:1.27-alpine
+                    docker build --pull=false \
                       --label org.opencontainers.image.revision="$GIT_COMMIT" \
                       --label org.opencontainers.image.source="$GIT_URL" \
                       --tag "$IMAGE_REPOSITORY:$IMAGE_TAG" .
                 '''
-            }
-        }
-
-        stage('Push image') {
-            when {
-                branch 'main'
-            }
-            steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
-                    usernameVariable: 'DOCKERHUB_USERNAME',
-                    passwordVariable: 'DOCKERHUB_TOKEN'
-                )]) {
-                    sh '''
-                        set -eu
-                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
-                        printf '%s' "$DOCKERHUB_TOKEN" |
-                          docker login --username "$DOCKERHUB_USERNAME" --password-stdin
-                        docker push "$IMAGE_REPOSITORY:$IMAGE_TAG"
-                        docker tag "$IMAGE_REPOSITORY:$IMAGE_TAG" "$IMAGE_REPOSITORY:latest"
-                        docker push "$IMAGE_REPOSITORY:latest"
-                    '''
-                }
             }
         }
 
@@ -117,9 +98,6 @@ pipeline {
             sh '''
                 if [ -n "${IMAGE_TAG:-}" ]; then
                   docker image rm "$IMAGE_REPOSITORY:$IMAGE_TAG" >/dev/null 2>&1 || true
-                  if [ "${BRANCH_NAME:-}" = "main" ]; then
-                    docker image rm "$IMAGE_REPOSITORY:latest" >/dev/null 2>&1 || true
-                  fi
                 fi
             '''
             deleteDir()
