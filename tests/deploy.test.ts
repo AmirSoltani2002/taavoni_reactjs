@@ -96,6 +96,17 @@ describe('Deploy script', () => {
     expect(sshCalls[0]).not.toContain('docker compose pull')
   })
 
+  it('deploys only frontend when Compose also lists dependency images', () => {
+    const { status, sshCalls } = runDeploy({
+      composeImage: 'example/backend:latest\nexample/frontend:latest',
+    })
+
+    expect(status).toBe(0)
+    expect(sshCalls).toHaveLength(1)
+    expect(sshCalls[0]).toContain('docker compose config --images frontend')
+    expect(sshCalls[0]).toContain('--wait-timeout 300 frontend')
+  })
+
   it('restores the previous image when deployment fails', () => {
     const { status, dockerCalls, sshCalls } = runDeploy({ failFirstSsh: true })
 

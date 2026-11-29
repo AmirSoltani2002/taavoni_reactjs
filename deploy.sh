@@ -32,7 +32,11 @@ deploy() {
     -o UserKnownHostsFile="${SSH_KNOWN_HOSTS_FILE}" \
     -p "${DEPLOY_PORT}" \
     "${DEPLOY_USER}@${DEPLOY_HOST}" \
-    "cd ~/web && image=\"\$(docker compose config --images ${DEPLOY_SERVICE})\" && { [ \"\$image\" = \"${latest_image}\" ] || [ \"\$image\" = \"${IMAGE_REPOSITORY}\" ]; } && docker compose up -d --remove-orphans --no-build --pull never --wait --wait-timeout 300"
+    "cd ~/web && images=\"\$(docker compose config --images ${DEPLOY_SERVICE})\" && \
+      { printf '%s' \"\$images\" | grep -Fxq \"${latest_image}\" || \
+        printf '%s' \"\$images\" | grep -Fxq \"${IMAGE_REPOSITORY}\" || \
+        { echo \"Expected ${latest_image} in Compose images; found: \$images\" >&2; exit 1; }; } && \
+      docker compose up -d --remove-orphans --no-build --pull never --wait --wait-timeout 300 ${DEPLOY_SERVICE}"
 }
 
 if ! deploy; then
