@@ -82,6 +82,7 @@ pipeline {
                     fi
                     docker build --pull=false \
                       --label org.opencontainers.image.revision="$GIT_COMMIT" \
+                      --label org.opencontainers.image.version="$IMAGE_TAG" \
                       --label org.opencontainers.image.source="$GIT_URL" \
                       --tag "$IMAGE_REPOSITORY:$IMAGE_TAG" .
                 '''
