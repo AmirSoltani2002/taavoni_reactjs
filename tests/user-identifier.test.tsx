@@ -117,7 +117,7 @@ describe('User identifier', () => {
 
   it.each(['admin', 'system'] as const)('lets a %s edit the list identifier and refreshes the table', async type => {
     viewer(type)
-    let record = { ...target }
+    let record = { ...target, password: 'stored-password-hash' }
     const onPatch = vi.fn()
     server.use(
       http.get(api_base_url + '/users', () => HttpResponse.json([record])),
@@ -142,6 +142,7 @@ describe('User identifier', () => {
     await user.click(screen.getByRole('button', { name: 'تغییر کاربر' }))
     await waitFor(() => expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({ identifier: 123 })))
     expect(onPatch.mock.calls[0][0]).not.toHaveProperty('id')
+    expect(onPatch.mock.calls[0][0]).not.toHaveProperty('password')
     expect(await within(table).findByText('123')).toBeVisible()
     expect(screen.queryByLabelText('کد شناسه')).not.toBeInTheDocument()
   })
