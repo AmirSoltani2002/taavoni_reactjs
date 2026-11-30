@@ -30,7 +30,7 @@ import { PageLoader } from "@/components/ui/loader";
 import FInput from "@/components/ui/functional-input";
 import { cn } from "@/lib/utils";
 import { formatDateOnly } from "@/lib/date";
-import { parseUserIdentifier, USER_IDENTIFIER_ERROR } from "@/lib/user-identifier";
+import { parseUserIdentifier } from "@/lib/user-identifier";
 import UserProjects from "./userProjects";
 import { 
   User as UserIcon, Mail, Phone, MapPin, Calendar, FileText, 
@@ -580,10 +580,6 @@ export default function ProfilePage() {
       return;
     }
     const identifier = parseUserIdentifier(identifierInput);
-    if (canEditIdentifier && Number.isNaN(identifier)) {
-      toast.error(USER_IDENTIFIER_ERROR);
-      return;
-    }
     const updatedForm = { ...form };
     delete updatedForm.identifier;
     if (canEditIdentifier) updatedForm.identifier = identifier;
@@ -1632,7 +1628,6 @@ export default function ProfilePage() {
                       name="identifier"
                       value={identifierInput}
                       onChange={event => setIdentifierInput(event.target.value)}
-                      inputMode="numeric"
                       readOnly={!canEditIdentifier}
                       className="h-11"
                     />

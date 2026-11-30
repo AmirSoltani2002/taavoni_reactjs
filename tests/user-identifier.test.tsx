@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/sonner'
 import { api_base_url } from '@/config'
 import { updateTableRow } from '@/general'
-import { USER_IDENTIFIER_ERROR } from '@/lib/user-identifier'
 import type { User, UserType } from '@/pages/users/columns'
 import UserCreate from '@/pages/users/create'
 import ProfilePage from '@/pages/users/profile'
@@ -16,7 +15,7 @@ import { server } from './mocks/server'
 const target: User = {
   id: 7, name: 'علی', lastName: 'رضایی', sex: 'male',
   nationalNumber: '0012345678', type: 'free', isargaryType: 'none',
-  accepted: true, identifier: 456,
+  accepted: true, identifier: '456',
 }
 
 function viewer(type: UserType) {
@@ -25,7 +24,7 @@ function viewer(type: UserType) {
   ))
 }
 
-function renderUserForm(isEdit = true, identifier: number | null = 456) {
+function renderUserForm(isEdit = true, identifier: string | null = '456') {
   return render(
     <MemoryRouter initialEntries={['/users/' + (isEdit ? 'list' : 'create')]}>
       <UserCreate isEdit={isEdit} initialValues={{ ...target, identifier, password: isEdit ? undefined : 'safe-password' }}
@@ -35,7 +34,7 @@ function renderUserForm(isEdit = true, identifier: number | null = 456) {
   )
 }
 
-function profileRequests(type: UserType, selected: boolean, identifier: number | null = 456) {
+function profileRequests(type: UserType, selected: boolean, identifier: string | null = '456') {
   const record = { ...target, identifier }
   const onPatch = vi.fn()
   server.use(
@@ -89,7 +88,7 @@ describe('User identifier', () => {
     expect(input).not.toBeRequired()
     await user.type(input, '0')
     await user.click(screen.getByRole('button', { name: 'افزودن کاربر' }))
-    await waitFor(() => expect(requestBody).toMatchObject({ identifier: 0, name: 'علی' }))
+    await waitFor(() => expect(requestBody).toMatchObject({ identifier: '0', name: 'علی' }))
     expect(await screen.findByText('کاربر با موفقیت ایجاد شد')).toBeVisible()
     expect(input).toHaveValue('')
   })
@@ -140,7 +139,7 @@ describe('User identifier', () => {
     await user.clear(input)
     await user.type(input, '۱۲۳')
     await user.click(screen.getByRole('button', { name: 'تغییر کاربر' }))
-    await waitFor(() => expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({ identifier: 123 })))
+    await waitFor(() => expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({ identifier: '123' })))
     expect(onPatch.mock.calls[0][0]).not.toHaveProperty('id')
     expect(onPatch.mock.calls[0][0]).not.toHaveProperty('password')
     expect(await within(table).findByText('123')).toBeVisible()
@@ -163,11 +162,31 @@ describe('User identifier', () => {
     await waitFor(() => expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({ identifier: null })))
   })
 
+  it('preserves an alphanumeric identifier and leading zeroes in the list editor', async () => {
+    viewer('admin')
+    const onPatch = vi.fn()
+    server.use(http.patch(api_base_url + '/users/7', async ({ request }) => {
+      onPatch(await request.json())
+      return HttpResponse.json({ ...target, identifier: 'A-0012' })
+    }))
+    const user = userEvent.setup()
+    renderUserForm()
+    const input = screen.getByLabelText('کد شناسه')
+    await waitFor(() => expect(input).not.toHaveAttribute('readonly'))
+    await user.clear(input)
+    await user.type(input, 'A-0012')
+    await user.click(screen.getByRole('button', { name: 'تغییر کاربر' }))
+    await waitFor(() => expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({ identifier: 'A-0012' })))
+  })
+
   it.each(['abc', '1.5', '-1', '1e3', '2147483648'])(
-    'warns and blocks invalid input %s in the list editor', async value => {
+    'saves text identifier %s in the list editor', async value => {
       viewer('admin')
       const onPatch = vi.fn()
-      server.use(http.patch(api_base_url + '/users/7', () => { onPatch(); return HttpResponse.json(target) }))
+      server.use(http.patch(api_base_url + '/users/7', async ({ request }) => {
+        onPatch(await request.json())
+        return HttpResponse.json({ ...target, identifier: value })
+      }))
       const user = userEvent.setup()
       renderUserForm()
       const input = screen.getByLabelText('کد شناسه')
@@ -175,14 +194,13 @@ describe('User identifier', () => {
       await user.clear(input)
       await user.type(input, value)
       await user.click(screen.getByRole('button', { name: 'تغییر کاربر' }))
-      expect(await screen.findByText(USER_IDENTIFIER_ERROR)).toBeVisible()
-      expect(onPatch).not.toHaveBeenCalled()
+      await waitFor(() => expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({ identifier: value })))
     },
   )
 
   it('shows an unset table identifier as a placeholder, preserving zero', async () => {
     server.use(http.get(api_base_url + '/users', () => HttpResponse.json([
-      { ...target, identifier: null }, { ...target, id: 8, identifier: 0 },
+      { ...target, identifier: null }, { ...target, id: 8, identifier: '0' },
     ])))
     render(<MemoryRouter initialEntries={['/users/list']}><UsersList /></MemoryRouter>)
     const table = await screen.findByRole('table')
@@ -203,7 +221,7 @@ describe('User identifier', () => {
     await user.clear(input)
     await user.type(input, '0')
     await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
-    await waitFor(() => expect(onPatch).toHaveBeenLastCalledWith(expect.objectContaining({ identifier: 0 })))
+    await waitFor(() => expect(onPatch).toHaveBeenLastCalledWith(expect.objectContaining({ identifier: '0' })))
     expect(await screen.findByText('0')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'ویرایش' }))
     await user.clear(screen.getByLabelText('شناسه'))
@@ -238,15 +256,14 @@ describe('User identifier', () => {
     expect(screen.getByLabelText('شناسه')).toHaveAttribute('readonly')
   })
 
-  it('warns before submitting an invalid profile identifier', async () => {
+  it('saves a text profile identifier', async () => {
     const onPatch = profileRequests('admin', true)
     renderProfile(true)
     const user = await openProfileEditor()
     await user.clear(screen.getByLabelText('شناسه'))
-    await user.type(screen.getByLabelText('شناسه'), '1.5')
+    await user.type(screen.getByLabelText('شناسه'), 'A-0012')
     await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
-    expect(await screen.findByText(USER_IDENTIFIER_ERROR)).toBeVisible()
-    expect(onPatch).not.toHaveBeenCalled()
+    await waitFor(() => expect(onPatch).toHaveBeenCalledWith(expect.objectContaining({ identifier: 'A-0012' })))
   })
 
   it('restores the saved identifier after cancelling profile edits', async () => {
