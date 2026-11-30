@@ -164,6 +164,7 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
       Object.entries(form).filter(([, value]) => value !== ''),
     ) as Partial<User>;
     
+    if (isEdit) delete cleanedForm.password;
     delete cleanedForm.identifier;
     if (canEditIdentifier) cleanedForm.identifier = identifier;
 
