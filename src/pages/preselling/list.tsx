@@ -1,4 +1,4 @@
-import { columns, type PreSelling } from "./columns"
+import { listColumns, type PreSelling } from "./columns"
 import { DataTable } from "@/components/ui/data-table"
 import { getTable } from "@/general"
 import { useEffect, useState, useMemo } from "react"
@@ -132,6 +132,14 @@ export default function PreSellingList() {
 
         return filtered;
     }, [data, selectedProjectId, selectedUserId]);
+
+    const tableData = useMemo(() => {
+        if (['admin', 'system'].includes(userInfo?.type || '')) return filteredData;
+        return filteredData.map(preselling => ({
+            ...preselling,
+            user: preselling.user ?? userInfo,
+        }));
+    }, [filteredData, userInfo]);
 
     // Get projects list (use uniqueProjects if admin hasn't loaded projects yet, otherwise use projects)
     const availableProjects = useMemo(() => {
@@ -326,8 +334,8 @@ export default function PreSellingList() {
 
                     <div className="bg-white rounded-xl shadow-sm border">
                         <DataTable 
-                            columns={columns} 
-                            data={filteredData} 
+                            columns={listColumns}
+                            data={tableData}
                             tableName="pre-selling"
                             onRefresh={refreshData}
                             editComponent={EditComponent}

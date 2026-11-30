@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
 import { REGULAR_USER_TYPE_OPTIONS, type User } from "./columns";
 import FInput from "@/components/ui/functional-input";
-import { parseUserIdentifier, USER_IDENTIFIER_ERROR } from "@/lib/user-identifier";
+import { parseUserIdentifier } from "@/lib/user-identifier";
 
 // User type based on columns.tsx
 
@@ -155,10 +155,6 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
       return;
     }
     const identifier = parseUserIdentifier(identifierInput);
-    if (canEditIdentifier && Number.isNaN(identifier)) {
-      toast.error(USER_IDENTIFIER_ERROR);
-      return;
-    }
     // Filter out empty strings before submitting
     const cleanedForm = Object.fromEntries(
       Object.entries(form).filter(([, value]) => value !== ''),
@@ -219,7 +215,6 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
                 id="user-id"
                 value={identifierInput}
                 onChange={event => setIdentifierInput(event.target.value)}
-                inputMode="numeric"
                 readOnly={!canEditIdentifier}
                 className={!canEditIdentifier ? 'bg-muted text-muted-foreground' : undefined}
               />

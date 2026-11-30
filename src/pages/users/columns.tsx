@@ -72,7 +72,7 @@ export const getFrontPresenceTypeLabel = (value: User['frontPresenceType']) =>
 // You can use a Zod schema here if you want.
 export type User = {
     id?: number
-    identifier?: number | null;
+    identifier?: string | null;
     updatedAt?: string;
     createdAt?: string;
     address?: string;

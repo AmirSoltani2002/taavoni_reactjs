@@ -45,3 +45,13 @@ export const columns: ColumnDef<PreSelling>[] = [
     },
 ]
 
+export const listColumns: ColumnDef<PreSelling>[] = [
+    {
+        id: "userName",
+        accessorFn: row => `${row.user?.name || ''} ${row.user?.lastName || ''}`.trim(),
+        header: "نام کاربر",
+        cell: ({ getValue }) => (getValue() as string) || '-',
+    },
+    ...columns.slice(1),
+]
+

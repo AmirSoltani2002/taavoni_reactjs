@@ -22,7 +22,7 @@ describe('UsersList edit identifier', () => {
       },
       {
         id: 73, name: 'مریم', lastName: 'احمدی', sex: 'female',
-        nationalNumber: '0098765432', type: 'employee', identifier: 120,
+        nationalNumber: '0098765432', type: 'employee', identifier: '120',
       },
     ]
     server.use(
