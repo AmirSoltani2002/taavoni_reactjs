@@ -195,6 +195,7 @@ export default function ProjectsList() {
                                 onRefresh={refreshData}
                                 onClickRow={(row) => row.id && navigate(`/projects/edit/${row.id}`)}
                                 options={tableOptions}
+                                exportFileName={['admin', 'system'].includes(userInfo?.type || '') ? 'projects.xlsx' : undefined}
                             />
                         </div>
                 </div>

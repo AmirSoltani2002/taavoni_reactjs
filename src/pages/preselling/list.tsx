@@ -339,6 +339,7 @@ export default function PreSellingList() {
                             tableName="pre-selling"
                             onRefresh={refreshData}
                             editComponent={EditComponent}
+                            exportFileName={isAdmin ? 'preselling.xlsx' : undefined}
                         />
                     </div>
                 </div>

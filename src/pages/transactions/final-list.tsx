@@ -359,6 +359,7 @@ export default function FinalTransactionsList() {
                             tableName="final-transaction"
                             onRefresh={refreshData}
                             options={getFinalTransactionOptions(refreshData, userInfo, setEditingTransaction)}
+                            exportFileName={['admin', 'system'].includes(userInfo?.type || '') ? 'final-transactions.xlsx' : undefined}
                             onClickRow={['admin', 'system'].includes(userInfo?.type || '')
                                 ? (transaction) => transaction.userId && navigate(`/users/${transaction.userId}#payments`)
                                 : undefined}

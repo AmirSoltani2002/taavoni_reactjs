@@ -9,10 +9,11 @@ import {
 } from "@tanstack/react-table"
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal } from "lucide-react";
+import { Pencil, Trash2, ArrowUpDown, ArrowUp, ArrowDown, MoreHorizontal, FileSpreadsheet } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { deleteTableRow, updateTableRow } from "@/general";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import {
   Table,
@@ -51,6 +52,7 @@ interface DataTableProps<TData, TValue> {
   }[])
   _showDeleteButton?: boolean;
   errorMessage?: string | null;
+  exportFileName?: string;
 }
 
 
@@ -64,7 +66,9 @@ export function DataTable<TData extends { id?: number }, TValue>({
   options,
   _showDeleteButton = true,
   errorMessage,
+  exportFileName,
 }: DataTableProps<TData, TValue>) {
+  const tableRef = useRef<HTMLTableElement>(null);
   // Add actions column if tableName and id are present
   const hasId = data.length > 0 && data[0].id !== undefined;
   const [deleteRow, setDeleteRow] = useState<TData | null>(null);
@@ -240,10 +244,32 @@ export function DataTable<TData extends { id?: number }, TValue>({
       sorting,
     },
   });
+  const handleExport = async () => {
+    const element = tableRef.current;
+    if (!element || !table.getRowModel().rows.length || !exportFileName) return;
+    const displayedText = (cell: HTMLTableCellElement) => cell.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const exportableCells = (cells: HTMLCollectionOf<HTMLTableCellElement>) =>
+      Array.from(cells).filter(cell => cell.dataset.exportColumn !== 'actions');
+    const headers = exportableCells(element.tHead?.rows[0]?.cells ?? element.rows[0].cells).map(displayedText);
+    const rows = Array.from(element.tBodies[0].rows, row => exportableCells(row.cells).map(displayedText));
+
+    try {
+      const { default: writeExcelFile } = await import('write-excel-file/browser');
+      await writeExcelFile([headers, ...rows], { rightToLeft: true }).toFile(exportFileName);
+    } catch {
+      toast.error('دریافت فایل اکسل انجام نشد');
+    }
+  };
   const HEADER_COLOR = 'slate';
   return (
     <div className="overflow-hidden rounded-md border">
-      <Table>
+      {exportFileName && <div className="flex justify-end border-b p-3">
+        <Button type="button" variant="outline" className="gap-2" disabled={!table.getRowModel().rows.length || !!errorMessage} onClick={() => void handleExport()}>
+          <FileSpreadsheet className="h-4 w-4" />
+          دریافت در قالب اکسل
+        </Button>
+      </div>}
+      <Table ref={tableRef}>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id}>
@@ -253,6 +279,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
                 return (
                   <TableHead 
                     key={header.id} 
+                    data-export-column={header.column.id}
                     className={cn(
                       "text-start",
                       canSort && "cursor-pointer select-none hover:bg-slate-100"
@@ -318,7 +345,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
                     }}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
+                      <TableCell key={cell.id} data-export-column={cell.column.id}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}

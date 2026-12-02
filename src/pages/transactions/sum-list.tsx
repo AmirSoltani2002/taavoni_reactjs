@@ -105,7 +105,7 @@ export default function TransactionSummaryList({ type }: { type: ReceiptType }) 
                         </div>
                     </section>}
                     <div className="bg-white rounded-xl shadow-sm border">
-                        <DataTable columns={summaryColumns} data={summaries} _showDeleteButton={false} />
+                        <DataTable columns={summaryColumns} data={summaries} _showDeleteButton={false} exportFileName={`${type}-transaction-summary.xlsx`} />
                     </div>
                 </>}
                 {isLoading && <PageLoader />}

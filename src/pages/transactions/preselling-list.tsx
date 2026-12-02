@@ -315,6 +315,7 @@ export default function PresellingTransactionsList() {
                             tableName="transaction"
                             onRefresh={refreshData}
                             options={getTransactionOptions(refreshData, userInfo, setEditingTransaction)}
+                            exportFileName={['admin', 'system'].includes(userInfo?.type || '') ? 'preselling-transactions.xlsx' : undefined}
                             onClickRow={['admin', 'system'].includes(userInfo?.type || '')
                                 ? (transaction) => transaction.userId && navigate(`/users/${transaction.userId}#payments`)
                                 : undefined}
