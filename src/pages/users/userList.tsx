@@ -14,6 +14,7 @@ export default function UsersList() {
     const [isLoading, setIsLoading] = useState(false)
     const [searchQuery, setSearchQuery] = useState("")
     const [errorMessage, setErrorMessage] = useState<string | null>(null)
+    const [canExport, setCanExport] = useState(false)
     const navigate = useNavigate();
     const loadUsers = () => {
         setIsLoading(true);
@@ -21,9 +22,11 @@ export default function UsersList() {
             if (Array.isArray(d)) {
                 setData(d);
                 setErrorMessage(null);
+                setCanExport(true);
             } else {
                 setData([]);
                 setErrorMessage(d?.error || 'خطایی رخ داده است');
+                setCanExport(false);
             }
             setIsLoading(false);
         });
@@ -108,6 +111,7 @@ export default function UsersList() {
                 ]}
                 onClickRow={(row) => row.id && navigate(`/users/${row.id}`)}
                 errorMessage={errorMessage}
+                exportFileName={canExport ? 'users.xlsx' : undefined}
             />
             {isLoading && <PageLoader />}
         </div>
