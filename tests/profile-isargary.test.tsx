@@ -142,6 +142,7 @@ describe('ProfilePage isargary information', () => {
     expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
       'فرزند شهید',
       'برادر شهید',
+      'خواهر شهید',
       'پدر یا مادر شهید',
       'همسر شهید',
     ])
@@ -177,6 +178,28 @@ describe('ProfilePage isargary information', () => {
     expect(screen.queryByLabelText('نسبت با ایثارگر')).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'نوع حضور در جبهه' })).not.toBeInTheDocument()
   }, 10_000)
+
+  it('saves and displays the martyr sister relation', async () => {
+    const onPatch = vi.fn()
+    const user = userEvent.setup()
+    renderProfile(onPatch)
+    await openEditor(user)
+
+    await choose(user, 'نوع ایثارگری', 'خانواده شهید')
+    await choose(user, 'نسبت با شهید', 'خواهر شهید')
+    await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+    await waitFor(() => {
+      expect(onPatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isargaryType: 'martyrFamily',
+          martyrRelation: 'sister',
+        }),
+      )
+    })
+    await user.click(screen.getByRole('tab', { name: /اطلاعات ایثارگری/ }))
+    expect(await screen.findByText('خواهر شهید')).toBeVisible()
+  })
 
   it('warns about every required conditional field before saving', async () => {
     const onPatch = vi.fn()
