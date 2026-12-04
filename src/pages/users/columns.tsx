@@ -26,7 +26,7 @@ export const REGULAR_USER_TYPE_OPTIONS: { label: string; value: RegularUserType 
 ];
 
 export type IsargaryType = 'none' | 'martyrFamily' | 'janbaz' | 'azade' | 'isargar';
-export type MartyrRelation = 'child' | 'brother' | 'parent' | 'spouse';
+export type MartyrRelation = 'child' | 'brother' | 'sister' | 'parent' | 'spouse';
 export type IsargarRelation = 'self' | 'spouse' | 'child';
 export type FrontPresenceType = 'voluntary' | 'mandatory';
 
@@ -41,6 +41,7 @@ export const ISARGARY_TYPE_OPTIONS: { label: string; value: IsargaryType }[] = [
 export const MARTYR_RELATION_OPTIONS: { label: string; value: MartyrRelation }[] = [
     { label: 'فرزند شهید', value: 'child' },
     { label: 'برادر شهید', value: 'brother' },
+    { label: 'خواهر شهید', value: 'sister' },
     { label: 'پدر یا مادر شهید', value: 'parent' },
     { label: 'همسر شهید', value: 'spouse' },
 ];
