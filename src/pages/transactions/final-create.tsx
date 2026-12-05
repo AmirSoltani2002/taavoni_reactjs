@@ -43,6 +43,7 @@ interface FinalTransactionCreateProps {
     onSubmit?: (data: FinalTransactionFormData) => void;
     onCancel?: () => void;
     userInfo?: User;
+    fixedUser?: User;
     initialValues?: FinalTransaction;
     isEdit?: boolean;
 }
@@ -51,6 +52,7 @@ export default function FinalTransactionCreate({
     onSubmit,
     onCancel,
     userInfo,
+    fixedUser,
     initialValues,
     isEdit = false,
 }: FinalTransactionCreateProps) {
@@ -65,7 +67,7 @@ export default function FinalTransactionCreate({
         detail: initialValues?.detail ?? '',
         date: initialValues?.date?.split('T')[0] ?? '',
         subProjectId: initialValues?.subProjectId ?? '',
-        userId: initialValues?.userId ?? '',
+        userId: fixedUser?.id ?? initialValues?.userId ?? '',
         isConfirmed: initialValues?.isConfirmed,
     }));
     const [subProjects, setSubProjects] = useState<SubProject[]>([]);
@@ -75,7 +77,7 @@ export default function FinalTransactionCreate({
 
     useEffect(() => {
         // Fetch all users if admin
-        if (isAdmin) {
+        if (isAdmin && !fixedUser?.id) {
             getTable('users', (data: User[] | { error: { error: string, status: number } }) => {
                 if ('error' in data) {
                     console.error('Error loading users:', data.error);
@@ -83,11 +85,11 @@ export default function FinalTransactionCreate({
                     setUsers(data as User[]);
                 }
             }, false);
-        } else {
+        } else if (!isAdmin) {
             // For normal users, fetch their subprojects immediately
             loadSubProjects(userInfo?.id);
         }
-    }, [isAdmin]);
+    }, [isAdmin, userInfo?.id, fixedUser?.id]);
 
     useEffect(() => {
         // When user changes (admin only), load their subprojects
@@ -264,7 +266,16 @@ export default function FinalTransactionCreate({
         <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4">
                 {/* User Selection for Admin */}
-                {isAdmin && (
+                {isAdmin && fixedUser ? (
+                    <div className="space-y-2">
+                        <Label htmlFor="final-fixed-user">کاربر</Label>
+                        <Input
+                            id="final-fixed-user"
+                            value={`${fixedUser.name || ''} ${fixedUser.lastName || ''}`.trim()}
+                            disabled
+                        />
+                    </div>
+                ) : isAdmin && (
                     <UserSelect
                         users={users}
                         selectedUserId={form.userId}
