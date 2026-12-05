@@ -36,7 +36,7 @@ import {
   User as UserIcon, Mail, Phone, MapPin, Calendar, FileText, 
   Edit2, Save, X, ArrowRight, CheckCircle2, Upload, Lock, 
   Award, Home, Briefcase, Hash, CreditCard, Camera,
-  AlertCircle, Download, Eye, Pencil, Trash2, History
+  AlertCircle, Download, Eye, Pencil, Trash2, History, Plus
 } from "lucide-react";
 import { getTransactionHistoryColumns, type TransactionHistory } from "./transactionHistory";
 import { FaFaceSmile } from "react-icons/fa6";
@@ -49,6 +49,8 @@ import {
   getTransactionOptions,
 } from "../transactions/columns";
 import TransactionEditDialog from "../transactions/transaction-edit-dialog";
+import PresellingTransactionCreate from "../transactions/preselling-create";
+import FinalTransactionCreate from "../transactions/final-create";
 import DocumentEditDialog from "./document-edit-dialog";
 import type { PreSelling } from "../preselling/columns";
 import { columns as presellingColumns } from "../preselling/columns";
@@ -111,6 +113,7 @@ export default function ProfilePage() {
     type: 'preselling' | 'final';
     transaction: Transaction | FinalTransaction;
   } | null>(null);
+  const [creatingTransaction, setCreatingTransaction] = useState<'preselling' | 'final' | null>(null);
   const [editingDocument, setEditingDocument] = useState<UserDoc | null>(null);
   const canManageDocuments = Boolean(
     user &&
@@ -124,6 +127,7 @@ export default function ProfilePage() {
     )
   );
   const canManageTransactions = ['admin', 'system'].includes(viewer?.type || '');
+  const canCreateTransactions = Boolean(userId && user?.id && canManageTransactions);
   const canChangePassword = Boolean(
     !userId ||
     (
@@ -1456,11 +1460,17 @@ export default function ProfilePage() {
 
               {/* Preselling Transactions */}
               <Card className="shadow-lg border-0 bg-white">
-                <CardHeader className="bg-gradient-to-r from-green-50 to-emerald-50 border-b">
+                <CardHeader dir="rtl" className="bg-gradient-to-r from-green-50 to-emerald-50 border-b flex flex-row flex-wrap items-center justify-between gap-3">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <CreditCard className="h-5 w-5 text-green-600" />
                     پرداخت‌های زمین
                   </CardTitle>
+                  {canCreateTransactions && (
+                    <Button className="gap-2" onClick={() => setCreatingTransaction('preselling')}>
+                      <Plus className="w-4 h-4" />
+                      ثبت رسید پرداخت جدید
+                    </Button>
+                  )}
                 </CardHeader>
                 <CardContent className="pt-6">
                   {loadingTransactions ? (
@@ -1490,11 +1500,17 @@ export default function ProfilePage() {
 
               {/* Final Transactions */}
               <Card className="shadow-lg border-0 bg-white">
-                <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 border-b">
+                <CardHeader dir="rtl" className="bg-gradient-to-r from-blue-50 to-indigo-50 border-b flex flex-row flex-wrap items-center justify-between gap-3">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <Home className="h-5 w-5 text-blue-600" />
                     پرداخت‌های ساخت
                   </CardTitle>
+                  {canCreateTransactions && (
+                    <Button className="gap-2" onClick={() => setCreatingTransaction('final')}>
+                      <Plus className="w-4 h-4" />
+                      ثبت رسید پرداخت جدید
+                    </Button>
+                  )}
                 </CardHeader>
                 <CardContent className="pt-6">
                   {loadingFinalTransactions ? (
@@ -1873,6 +1889,37 @@ export default function ProfilePage() {
           }
         }}
       />
+      {creatingTransaction && user && (
+        <Dialog open onOpenChange={(open) => !open && setCreatingTransaction(null)}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>ثبت رسید پرداخت جدید</DialogTitle>
+              <DialogDescription>اطلاعات رسید پرداخت خود را وارد کنید</DialogDescription>
+            </DialogHeader>
+            {creatingTransaction === 'preselling' ? (
+              <PresellingTransactionCreate
+                userInfo={viewer || undefined}
+                fixedUser={user}
+                onSubmit={() => {
+                  setCreatingTransaction(null);
+                  refreshTransactions();
+                }}
+                onCancel={() => setCreatingTransaction(null)}
+              />
+            ) : (
+              <FinalTransactionCreate
+                userInfo={viewer || undefined}
+                fixedUser={user}
+                onSubmit={() => {
+                  setCreatingTransaction(null);
+                  refreshFinalTransactions();
+                }}
+                onCancel={() => setCreatingTransaction(null)}
+              />
+            )}
+          </DialogContent>
+        </Dialog>
+      )}
       {isLoading && <PageLoader />}
     </div>
   );
