@@ -43,6 +43,7 @@ interface PresellingTransactionCreateProps {
     onSubmit?: (data: PresellingTransactionFormData) => void;
     onCancel?: () => void;
     userInfo?: User;
+    fixedUser?: User;
     initialValues?: Transaction;
     isEdit?: boolean;
 }
@@ -51,6 +52,7 @@ export default function PresellingTransactionCreate({
     onSubmit,
     onCancel,
     userInfo,
+    fixedUser,
     initialValues,
     isEdit = false,
 }: PresellingTransactionCreateProps) {
@@ -65,7 +67,7 @@ export default function PresellingTransactionCreate({
         detail: initialValues?.detail ?? '',
         date: initialValues?.date?.split('T')[0] ?? '',
         presellingId: initialValues?.presellingId ?? '',
-        userId: initialValues?.userId ?? '',
+        userId: fixedUser?.id ?? initialValues?.userId ?? '',
         isConfirmed: initialValues?.isConfirmed ?? (isAdmin ? true : undefined),
     }));
     const [preSellings, setPreSellings] = useState<PreSelling[]>([]);
@@ -75,7 +77,7 @@ export default function PresellingTransactionCreate({
 
     useEffect(() => {
         // Fetch all users if admin
-        if (isAdmin) {
+        if (isAdmin && !fixedUser?.id) {
             getTable('users', (data: User[] | { error: { error: string, status: number } }) => {
                 if ('error' in data) {
                     console.error('Error loading users:', data.error);
@@ -83,11 +85,11 @@ export default function PresellingTransactionCreate({
                     setUsers(data as User[]);
                 }
             }, false);
-        } else {
+        } else if (!isAdmin) {
             // For normal users, fetch their pre-sellings immediately
             loadPreSellings(userInfo?.id);
         }
-    }, [isAdmin, userInfo?.id]);
+    }, [isAdmin, userInfo?.id, fixedUser?.id]);
 
     useEffect(() => {
         // When user changes (admin only), load their pre-sellings
@@ -270,7 +272,16 @@ export default function PresellingTransactionCreate({
         <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4">
                 {/* User Selection for Admin */}
-                {isAdmin && (
+                {isAdmin && fixedUser ? (
+                    <div className="space-y-2">
+                        <Label htmlFor="preselling-fixed-user">کاربر</Label>
+                        <Input
+                            id="preselling-fixed-user"
+                            value={`${fixedUser.name || ''} ${fixedUser.lastName || ''}`.trim()}
+                            disabled
+                        />
+                    </div>
+                ) : isAdmin && (
                     <UserSelect
                         users={users}
                         selectedUserId={form.userId}
