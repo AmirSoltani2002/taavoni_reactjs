@@ -97,6 +97,7 @@ export const columns: ColumnDef<Project>[] = [
     {
         accessorKey: "landArea",
         header: "مساحت زمین",
+        meta: { exportNumber: ({ row }) => row.original.landArea ?? null },
         cell: ({ cell }) => {
             const value = cell.getValue() as number;
             return value ? `${value} متر مربع` : "0 متر مربع";
@@ -131,6 +132,7 @@ export const columns: ColumnDef<Project>[] = [
     {
         accessorKey: "blocks",
         header: "تعداد بلوک",
+        meta: { exportNumber: ({ row }) => row.original.blocks?.length ?? 0 },
         cell: ({ row }) => {
             const blocks = row.original.blocks;
             return blocks ? `${blocks.length} بلوک` : "0 بلوک";

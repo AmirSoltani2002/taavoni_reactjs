@@ -19,7 +19,7 @@ const { writeXlsx, toFile } = vi.hoisted(() => {
   const toFile = vi.fn(async (name: string) => { void name })
   return {
     toFile,
-    writeXlsx: vi.fn((rows: string[][], options: { rightToLeft: boolean }) => {
+    writeXlsx: vi.fn((rows: (string | number)[][], options: { rightToLeft: boolean }) => {
       void rows
       void options
       return { toFile }
@@ -35,10 +35,10 @@ const profile = (type: string) =>
   server.use(http.get(api_base_url + '/users/profile', () => HttpResponse.json({ id: 1, type })))
 
 describe('admin table Excel export', () => {
-  it('exports displayed columns and sorted cell text without the action column', async () => {
+  it('exports sorted rows with numeric amount cells and no action column', async () => {
     const columns: ColumnDef<{ id: number; name: string; amount: number }>[] = [
       { accessorKey: 'name', header: 'نام' },
-      { accessorKey: 'amount', header: 'مبلغ', cell: ({ row }) => `${row.original.amount.toLocaleString('fa-IR')} ریال` },
+      { accessorKey: 'amount', header: 'مبلغ', meta: { exportNumber: ({ row }) => row.original.amount }, cell: ({ row }) => `${row.original.amount.toLocaleString('fa-IR')} ریال` },
     ]
     const user = userEvent.setup()
     render(<DataTable columns={columns} data={[{ id: 1, name: 'ب', amount: 200 }, { id: 2, name: 'آ', amount: 100 }]} tableName="items" exportFileName="items.xlsx" />)
@@ -49,10 +49,22 @@ describe('admin table Excel export', () => {
     await waitFor(() => expect(toFile).toHaveBeenCalledWith('items.xlsx'))
     expect(exportedRows()).toEqual([
       ['نام', 'مبلغ'],
-      ['آ', '۱۰۰ ریال'],
-      ['ب', '۲۰۰ ریال'],
+      ['آ', 100],
+      ['ب', 200],
     ])
     expect(writeXlsx.mock.calls[0][1]).toEqual({ rightToLeft: true })
+  })
+
+  it('exports zero as a number and missing numeric values as blank cells', async () => {
+    const columns: ColumnDef<{ id: number; amount?: number }>[] = [
+      { accessorKey: 'amount', header: 'مبلغ', meta: { exportNumber: ({ row }) => row.original.amount ?? null }, cell: ({ row }) => row.original.amount === undefined ? '-' : `${row.original.amount.toLocaleString('fa-IR')} ریال` },
+    ]
+    const user = userEvent.setup()
+    render(<DataTable columns={columns} data={[{ id: 1, amount: 0 }, { id: 2 }]} exportFileName="amounts.xlsx" />)
+
+    await user.click(exportButton())
+    await waitFor(() => expect(toFile).toHaveBeenCalledWith('amounts.xlsx'))
+    expect(exportedRows()).toEqual([['مبلغ'], [0], ['']])
   })
 
   it('keeps the export visible but disabled for an empty table', () => {
@@ -77,6 +89,7 @@ describe('admin table Excel export', () => {
     expect(exportedRows()).toHaveLength(2)
     expect(exportedRows()[1]).toContain('سارا')
     expect(exportedRows()[1]).not.toContain('علی')
+    expect(exportedRows()[1]).toContain('0012345678')
     expect(exportedRows()[0]).not.toContain('عملیات')
   })
 
@@ -92,6 +105,8 @@ describe('admin table Excel export', () => {
     await waitFor(() => expect(toFile).toHaveBeenCalledWith('projects.xlsx'))
     expect(exportedRows()[0]).toEqual(['نام پروژه', 'نشانی', 'مساحت زمین', 'تاریخ شروع', 'تاریخ پایان', 'تعداد بلوک', 'تاریخ ایجاد'])
     expect(exportedRows()[1]).toContain('پروژه آفتاب')
+    expect(exportedRows()[1][2]).toBe(420)
+    expect(exportedRows()[1][5]).toBe(0)
 
     view.unmount()
     profile('free')
@@ -120,7 +135,7 @@ describe('admin table Excel export', () => {
     await waitFor(() => expect(toFile).toHaveBeenCalledWith('preselling.xlsx'))
     expect(exportedRows()).toEqual([
       ['نام کاربر', 'پروژه', 'مساحت (متر مربع)', 'قیمت کل (تومان)'],
-      ['سارا', 'آفتاب', '۸۰', '۱۰۰'],
+      ['سارا', 'آفتاب', 80, 100],
     ])
   })
 
@@ -150,6 +165,7 @@ describe('admin table Excel export', () => {
     expect(exportedRows()).toHaveLength(2)
     expect(exportedRows()[1]).toContain('A1')
     expect(exportedRows()[1]).not.toContain('B2')
+    expect(exportedRows()[1][exportedRows()[0].indexOf('مبلغ')]).toBe(100)
     expect(exportedRows()[0]).not.toContain('عملیات')
   })
 
@@ -190,6 +206,6 @@ describe('admin table Excel export', () => {
     await waitFor(() => expect(toFile).toHaveBeenCalledWith(`${type}-transaction-summary.xlsx`))
     expect(exportedRows()[0]).toEqual(['ردیف', 'کاربر', 'پروژه', 'تاریخ اولین پرداخت', 'تاریخ آخرین پرداخت', 'مجموع پرداختی‌ها'])
     expect(exportedRows()).toHaveLength(2)
-    expect(exportedRows()[1]).toEqual(['۱', 'سارا', 'پروژه 7', '—', '—', '۳۰۰ ریال'])
+    expect(exportedRows()[1]).toEqual([1, 'سارا', 'پروژه 7', '—', '—', 300])
   })
 })

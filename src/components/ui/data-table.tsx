@@ -1,9 +1,11 @@
 
 import {
+  type CellContext,
   type ColumnDef,
   flexRender,
   getCoreRowModel,
   getSortedRowModel,
+  type RowData,
   useReactTable,
   type SortingState,
 } from "@tanstack/react-table"
@@ -35,6 +37,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+
+declare module '@tanstack/react-table' {
+  interface ColumnMeta<TData extends RowData, TValue> {
+    exportNumber?: (context: CellContext<TData, TValue>) => number | null | undefined;
+  }
+}
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -251,7 +259,13 @@ export function DataTable<TData extends { id?: number }, TValue>({
     const exportableCells = (cells: HTMLCollectionOf<HTMLTableCellElement>) =>
       Array.from(cells).filter(cell => cell.dataset.exportColumn !== 'actions');
     const headers = exportableCells(element.tHead?.rows[0]?.cells ?? element.rows[0].cells).map(displayedText);
-    const rows = Array.from(element.tBodies[0].rows, row => exportableCells(row.cells).map(displayedText));
+    const rows = table.getRowModel().rows.map((row, rowIndex) => {
+      const displayedCells = exportableCells(element.tBodies[0].rows[rowIndex].cells);
+      return row.getVisibleCells().filter(cell => cell.column.id !== 'actions').map((cell, cellIndex) => {
+        const exportNumber = cell.column.columnDef.meta?.exportNumber;
+        return exportNumber ? exportNumber(cell.getContext()) ?? '' : displayedText(displayedCells[cellIndex]);
+      });
+    });
 
     try {
       const { default: writeExcelFile } = await import('write-excel-file/browser');

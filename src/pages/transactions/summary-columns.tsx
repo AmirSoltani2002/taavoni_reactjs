@@ -11,6 +11,7 @@ export const summaryColumns: ColumnDef<TransactionSummary>[] = [
         id: 'rowNumber',
         header: 'ردیف',
         enableSorting: false,
+        meta: { exportNumber: ({ row, table }) => table.getRowModel().rows.findIndex(item => item.id === row.id) + 1 },
         cell: ({ row, table }) => (table.getRowModel().rows.findIndex(item => item.id === row.id) + 1).toLocaleString('fa-IR'),
     },
     {
@@ -35,6 +36,7 @@ export const summaryColumns: ColumnDef<TransactionSummary>[] = [
     },
     {
         accessorKey: 'totalAmount', header: 'مجموع پرداختی‌ها',
+        meta: { exportNumber: ({ row }) => row.original.totalAmount },
         cell: ({ row }) => `${row.original.totalAmount.toLocaleString('fa-IR')} ریال`,
     },
 ]

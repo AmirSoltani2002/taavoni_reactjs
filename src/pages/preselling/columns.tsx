@@ -30,6 +30,7 @@ export const columns: ColumnDef<PreSelling>[] = [
     {
         accessorKey: "area",
         header: "مساحت (متر مربع)",
+        meta: { exportNumber: ({ row }) => row.original.area ?? null },
         cell: ({ cell }) => {
             const value = cell.getValue() as number | undefined;
             return value ? value.toLocaleString('fa-IR') : '0';
@@ -38,6 +39,7 @@ export const columns: ColumnDef<PreSelling>[] = [
     {
         accessorKey: "totalPrice",
         header: "قیمت کل (تومان)",
+        meta: { exportNumber: ({ row }) => row.original.totalPrice ?? null },
         cell: ({ cell }) => {
             const value = cell.getValue() as number | undefined;
             return value ? value.toLocaleString('fa-IR') : '0';
