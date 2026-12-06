@@ -140,6 +140,7 @@ export const getColumns = (): ColumnDef<Transaction>[] => {
     {
         accessorKey: "amount",
         header: "مبلغ",
+        meta: { exportNumber: ({ row }) => row.original.amount ?? null },
         cell: ({ cell }) => {
             const value = cell.getValue() as number;
             return value ? `${value.toLocaleString('fa-IR')} ریال` : "-";
@@ -385,6 +386,7 @@ export const getFinalTransactionColumns = (): ColumnDef<FinalTransaction>[] => {
         {
             accessorKey: "amount",
             header: "مبلغ",
+            meta: { exportNumber: ({ row }) => row.original.amount ?? null },
             cell: ({ cell }) => {
                 const value = cell.getValue() as number;
                 return value ? `${value.toLocaleString('fa-IR')} ریال` : "-";
