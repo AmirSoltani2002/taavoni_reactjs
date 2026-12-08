@@ -25,6 +25,7 @@ interface PreSellingCreateProps {
     onSubmit?: (data: PreSellingFormData) => void;
     onCancel?: () => void;
     userInfo?: User;
+    fixedUser?: User;
     isEdit?: boolean;
 }
 
@@ -33,18 +34,19 @@ export default function PreSellingCreate({
     onSubmit, 
     onCancel, 
     userInfo: propUserInfo,
+    fixedUser,
     isEdit = false 
 }: PreSellingCreateProps) {
     const [userInfo, setUserInfo] = useState<User | undefined>(propUserInfo);
     const [form, setForm] = useState<PreSellingFormData>(() => {
         if (initialValues) {
             return {
-                userId: initialValues.userId || '',
+                userId: fixedUser?.id ?? initialValues.userId ?? '',
                 projectId: initialValues.projectId || '',
                 area: initialValues.area || '',
             };
         }
-        return initialState;
+        return { ...initialState, userId: fixedUser?.id ?? '' };
     });
     const [projects, setProjects] = useState<Project[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -63,7 +65,7 @@ export default function PreSellingCreate({
 
     useEffect(() => {
         // Fetch all users if admin
-        if (isAdmin) {
+        if (isAdmin && !fixedUser?.id) {
             getTable('users', (data: User[] | { error: { error: string, status: number } }) => {
                 if ('error' in data) {
                     console.error('Error loading users:', data.error);
@@ -72,7 +74,7 @@ export default function PreSellingCreate({
                 }
             }, false);
         }
-    }, [isAdmin]);
+    }, [isAdmin, fixedUser?.id]);
 
     useEffect(() => {
         // Fetch all projects
@@ -123,13 +125,13 @@ export default function PreSellingCreate({
         }
 
         // For admin, require userId selection
-        if (isAdmin && !form.userId) {
+        if (isAdmin && !fixedUser?.id && !form.userId) {
             toast.error('لطفا کاربر را انتخاب کنید');
             return;
         }
 
         // For normal users, use their own userId
-        const userId = isAdmin ? form.userId : userInfo?.id;
+        const userId = fixedUser?.id ?? (isAdmin ? form.userId : userInfo?.id);
         if (!userId) {
             toast.error('کاربر مشخص نشده است');
             return;
@@ -173,7 +175,16 @@ export default function PreSellingCreate({
         <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4">
                 {/* User Selection for Admin */}
-                {isAdmin && (
+                {isAdmin && fixedUser ? (
+                    <div className="space-y-2">
+                        <Label htmlFor="preselling-fixed-user">کاربر</Label>
+                        <Input
+                            id="preselling-fixed-user"
+                            value={`${fixedUser.name || ''} ${fixedUser.lastName || ''}`.trim()}
+                            disabled
+                        />
+                    </div>
+                ) : isAdmin && (
                     <UserSelect
                         users={users}
                         selectedUserId={form.userId}

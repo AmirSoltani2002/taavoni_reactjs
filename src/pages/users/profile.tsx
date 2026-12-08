@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import {
   FRONT_PRESENCE_TYPE_OPTIONS,
   getDocsColumns,
@@ -54,6 +54,7 @@ import FinalTransactionCreate from "../transactions/final-create";
 import DocumentEditDialog from "./document-edit-dialog";
 import type { PreSelling } from "../preselling/columns";
 import { columns as presellingColumns } from "../preselling/columns";
+import PreSellingCreate from "../preselling/create";
 import type { SubProject } from "../projects/columns";
 import {
   Dialog,
@@ -107,6 +108,7 @@ export default function ProfilePage() {
   const [projectScores, setProjectScores] = useState<{ id: string; score: string; projectName: string; area?: number }[]>([]);
   const [presellings, setPresellings] = useState<PreSelling[]>([]);
   const [loadingPresellings, setLoadingPresellings] = useState(false);
+  const [creatingPreselling, setCreatingPreselling] = useState(false);
   const [subProjects, setSubProjects] = useState<SubProject[]>([]);
   const [finalTransactions, setFinalTransactions] = useState<FinalTransaction[]>([]);
   const [editingTransaction, setEditingTransaction] = useState<{
@@ -127,7 +129,7 @@ export default function ProfilePage() {
     )
   );
   const canManageTransactions = ['admin', 'system'].includes(viewer?.type || '');
-  const canCreateTransactions = Boolean(userId && user?.id && canManageTransactions);
+  const canCreateForUser = Boolean(userId && user?.id && canManageTransactions);
   const canChangePassword = Boolean(
     !userId ||
     (
@@ -222,6 +224,16 @@ export default function ProfilePage() {
       setFinalTransactions(Array.isArray(data) ? data : []);
     }, false);
   };
+
+  const refreshPresellings = useCallback(() => {
+    if (!user) return;
+    setLoadingPresellings(true);
+    const endpoint = userId ? `pre-selling/user/${userId}` : 'users/pre-selling';
+    getTable(endpoint, (data: PreSelling[] | {error?: unknown}) => {
+      setPresellings(Array.isArray(data) ? data : []);
+      setLoadingPresellings(false);
+    }, false);
+  }, [user, userId]);
   
   // Get initial tab from URL hash, default to 'personal'
   const getInitialTab = () => {
@@ -318,19 +330,8 @@ export default function ProfilePage() {
   }, [user, userId, activeTab]);
 
   useEffect(() => {
-    if (user) {
-      setLoadingPresellings(true);
-      const endpoint = userId ? `pre-selling/user/${userId}` : 'users/pre-selling';
-      getTable(endpoint, (data: PreSelling[] | {error?: any}) => {
-        if (data && !('error' in data)) {
-          setPresellings(data as PreSelling[] || []);
-        } else {
-          setPresellings([]);
-        }
-        setLoadingPresellings(false);
-      }, false);
-    }
-  }, [user, userId]);
+    refreshPresellings();
+  }, [refreshPresellings]);
 
   useEffect(() => {
     if (user) {
@@ -1350,11 +1351,17 @@ export default function ProfilePage() {
               
               {/* Pre-selling Projects Section */}
               <Card className="shadow-lg border-0 bg-white mb-6">
-                <CardHeader className="bg-gradient-to-r from-blue-50 to-purple-50 border-b">
+                <CardHeader dir="rtl" className="bg-gradient-to-r from-blue-50 to-purple-50 border-b flex flex-row flex-wrap items-center justify-between gap-3">
                   <CardTitle className="text-xl flex items-center gap-2">
                     <Home className="h-5 w-5 text-blue-600" />
                     پروژه‌های پیش‌فروش {fullName}
                   </CardTitle>
+                  {canCreateForUser && (
+                    <Button className="gap-2" onClick={() => setCreatingPreselling(true)}>
+                      <Plus className="w-4 h-4" />
+                      ثبت پیش‌فروش جدید
+                    </Button>
+                  )}
                 </CardHeader>
                 <CardContent className="pt-6">
                   {loadingPresellings ? (
@@ -1465,7 +1472,7 @@ export default function ProfilePage() {
                     <CreditCard className="h-5 w-5 text-green-600" />
                     پرداخت‌های زمین
                   </CardTitle>
-                  {canCreateTransactions && (
+                  {canCreateForUser && (
                     <Button className="gap-2" onClick={() => setCreatingTransaction('preselling')}>
                       <Plus className="w-4 h-4" />
                       ثبت رسید پرداخت جدید
@@ -1505,7 +1512,7 @@ export default function ProfilePage() {
                     <Home className="h-5 w-5 text-blue-600" />
                     پرداخت‌های ساخت
                   </CardTitle>
-                  {canCreateTransactions && (
+                  {canCreateForUser && (
                     <Button className="gap-2" onClick={() => setCreatingTransaction('final')}>
                       <Plus className="w-4 h-4" />
                       ثبت رسید پرداخت جدید
@@ -1889,6 +1896,25 @@ export default function ProfilePage() {
           }
         }}
       />
+      {creatingPreselling && user && (
+        <Dialog open onOpenChange={(open) => !open && setCreatingPreselling(false)}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>ثبت پیش‌فروش جدید</DialogTitle>
+              <DialogDescription>اطلاعات پیش‌فروش را وارد کنید</DialogDescription>
+            </DialogHeader>
+            <PreSellingCreate
+              userInfo={viewer || undefined}
+              fixedUser={user}
+              onSubmit={() => {
+                setCreatingPreselling(false);
+                refreshPresellings();
+              }}
+              onCancel={() => setCreatingPreselling(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       {creatingTransaction && user && (
         <Dialog open onOpenChange={(open) => !open && setCreatingTransaction(null)}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
