@@ -67,7 +67,11 @@ export default function ChatPage() {
     } else {
       // If current user is the receiver, mark recieverRead as true
       if (!ticket.recieverRead && ticket.id) {
-        updateTableRow(tableName, ticket.id, { recieverRead: true });
+        updateTableRow(tableName, ticket.id, { recieverRead: true }, () => {
+          if (ticketType === 'other') {
+            window.dispatchEvent(new Event('support-ticket-read'));
+          }
+        });
       }
     }
   }, [self, ticket, ticketType])
