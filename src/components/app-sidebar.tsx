@@ -2,6 +2,7 @@ import { Building, ChevronDown, Home, User, Clipboard, CreditCard, KeyRound, Log
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useEffect, useState } from "react";
 import { type User as UserType } from "@/pages/users/columns";
+import { type OtherTicket } from "@/pages/tickets/columns";
 import { getTable, logout } from "@/general";
 import { UserSelectDialog } from "@/components/user-select-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +47,7 @@ export function AppSidebar() {
 
   const [userInfo, setUser] = useState<UserType>();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [unreadTicketCount, setUnreadTicketCount] = useState(0);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
 
   useEffect(() => {
@@ -55,6 +57,38 @@ export function AppSidebar() {
       setIsAdmin(d?.type === 'admin' || d?.type === 'system')
     });
   }, []);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setUnreadTicketCount(0);
+      return;
+    }
+
+    let active = true;
+    let latestRequest = 0;
+    const refreshUnreadTickets = () => {
+      const request = ++latestRequest;
+      getTable('other-tickets/profile', (data: OtherTicket[] | { error: unknown }) => {
+        if (!active || request !== latestRequest) return;
+        setUnreadTicketCount(Array.isArray(data)
+          ? data.filter((ticket) => !ticket.closed && !ticket.recieverRead &&
+              ticket.user?.type !== 'admin' && ticket.user?.type !== 'system').length
+          : 0);
+      }, false);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshUnreadTickets();
+    };
+
+    refreshUnreadTickets();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('support-ticket-read', refreshUnreadTickets);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('support-ticket-read', refreshUnreadTickets);
+    };
+  }, [isAdmin, location.key]);
 
   useEffect(() => {
     if(isAdmin) {
@@ -285,6 +319,11 @@ export function AppSidebar() {
                           <NavLink to={item.url} className="flex items-center gap-3 w-full">
                             <item.icon className="h-5 w-5" />
                             <span>{item.title}</span>
+                            {isAdmin && item.url === '/tickets/list' && unreadTicketCount > 0 && (
+                              <Badge className="ms-auto min-w-5 bg-red-600 text-white border-transparent" aria-label={`${unreadTicketCount.toLocaleString('fa-IR')} درخواست پشتیبانی خوانده‌نشده`}>
+                                {unreadTicketCount.toLocaleString('fa-IR')}
+                              </Badge>
+                            )}
                           </NavLink>
                         </SidebarMenuButton>
                       )}
