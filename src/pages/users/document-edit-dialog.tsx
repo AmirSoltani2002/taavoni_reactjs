@@ -27,7 +27,7 @@ export default function DocumentEditDialog({
   onSaved,
 }: DocumentEditDialogProps) {
   const [detail, setDetail] = useState(document?.detail || "");
-  const [file, setFile] = useState<File>();
+  const [files, setFiles] = useState<File[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
   if (!document?.id) return null;
@@ -39,9 +39,7 @@ export default function DocumentEditDialog({
     try {
       const formData = new FormData();
       formData.append("detail", detail);
-      if (file) {
-        formData.append("file", file);
-      }
+      files.forEach((file) => formData.append("file", file));
 
       const response = await fetch(`${api_base_url}/user-doc/${document.id}`, {
         credentials: "include",
@@ -76,7 +74,7 @@ export default function DocumentEditDialog({
         <DialogHeader>
           <DialogTitle>ویرایش مدرک</DialogTitle>
           <DialogDescription>
-            عنوان مدرک را تغییر دهید یا فایل جدیدی جایگزین کنید.
+            عنوان مدرک را تغییر دهید یا فایل‌های جدیدی جایگزین کنید.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -91,7 +89,7 @@ export default function DocumentEditDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="document-file">فایل جایگزین مدرک</Label>
-            {document.document && !file && (
+            {document.document && files.length === 0 && (
               <div className="flex items-center gap-2 rounded-md border bg-gray-50 p-3 text-sm text-gray-700">
                 <Upload className="h-4 w-4" />
                 <span className="truncate">{document.document}</span>
@@ -100,8 +98,9 @@ export default function DocumentEditDialog({
             <Input
               id="document-file"
               type="file"
+              multiple
               accept="image/*,application/pdf"
-              onChange={(event) => setFile(event.target.files?.[0])}
+              onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
               disabled={isSaving}
             />
           </div>

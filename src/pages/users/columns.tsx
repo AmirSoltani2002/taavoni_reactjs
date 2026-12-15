@@ -111,6 +111,9 @@ export type UserDoc = {
     updatedAt?: string;
 }
 
+export const isDocumentArchive = (document?: string) =>
+    document?.endsWith('-documents.zip') ?? false;
+
 export const getUserType = (type: User['type'] | string): string => {
     if(type === 'system') {
         return 'مدیر سامانه';
@@ -224,7 +227,13 @@ export const getDocsColumns = (
                     onClick={async () => {
                         setDownloadingDocs(prev => new Set(prev).add(docId));
                         try {
-                            await downloadDocument(docId, 'user-doc', row.original.detail || 'document', true);
+                            const filename = row.original.detail || 'document';
+                            await downloadDocument(
+                                docId,
+                                'user-doc',
+                                isDocumentArchive(row.original.document) ? `${filename}.zip` : filename,
+                                true,
+                            );
                         } finally {
                             setDownloadingDocs(prev => {
                                 const newSet = new Set(prev);
