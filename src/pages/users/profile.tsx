@@ -15,7 +15,7 @@ import {
   type User,
   type UserDoc,
 } from "./columns";
-import { getTable, updateTableRow, uploadFile, deleteTableRow, getImageBlobUrl, downloadDocument } from "@/general";
+import { getTable, updateTableRow, uploadFile, createUserDocument, deleteTableRow, getImageBlobUrl, downloadDocument } from "@/general";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +69,7 @@ import {
 // Document type for user-doc/profile
 const LABEL_CLASS = "font-semibold text-gray-700 mb-1.5 block"
 const JANBAZI_PERCENTAGES = Array.from({ length: 16 }, (_, index) => (index + 1) * 5)
+type PendingDocument = { id: number; detail: string; files: File[]; error?: string }
 
 export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(false)
@@ -81,9 +82,11 @@ export default function ProfilePage() {
   const [fullName, setFullName] = useState<string>("")
   const [birthDate, setBirthDate] = useState<Date | undefined>(undefined);
   const [docs, setDocs] = useState<UserDoc[]>([]);
-  const [fileInputTitle, setFileInputTitle] = useState('')
+  const [pendingDocuments, setPendingDocuments] = useState<PendingDocument[]>([
+    { id: 0, detail: '', files: [] },
+  ])
+  const nextPendingDocumentId = useRef(1)
   const [loading, setLoading] = useState(true);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [passwordForm, setPasswordForm] = useState({
     newPassword: '',
@@ -496,41 +499,69 @@ export default function ProfilePage() {
   };
 
   const handleAddDocument = async () => {
-    if(!user){return}
-    const files = Array.from(fileInputRef.current?.files ?? []);
-    if (!files.length) {
-      toast.error("لطفاً یک فایل انتخاب کنید");
+    if (!user?.id) return;
+    const documentUserId = user.id;
+    if (pendingDocuments.some((document) => document.files.length === 0)) {
+      toast.error('لطفاً برای هر مدرک یک فایل انتخاب کنید');
       return;
     }
     setUploading(true);
     try {
-      await uploadFile("user-doc", files, [
-        {
-          titleName: 'detail',
-          titleValue: fileInputTitle,
-        },
-        
-      ], user?.id);
-      await getTable(userId ? `user-doc/user/${userId}` : "user-doc/profile", (data: UserDoc[]) => {
-        setDocs(data);
-        // Update profile image doc if it exists
-        const profileDoc = data.find(doc => doc.detail && doc.detail === 'profile-image');
-        setProfileImageDoc(profileDoc || null);
-        if (profileDoc?.id) {
-          loadProfileImage(profileDoc.id);
-        } else {
-          setProfileImageUrl(undefined);
+      const results = await Promise.allSettled(
+        pendingDocuments.map((document) => createUserDocument(documentUserId, document.detail, document.files)),
+      );
+      const failures = new Map<number, string>();
+      results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          failures.set(
+            pendingDocuments[index].id,
+            result.reason instanceof Error ? result.reason.message : 'خطا در بارگذاری فایل',
+          );
         }
       });
-      setFileInputTitle('');
-      if(fileInputRef.current) {
-        fileInputRef.current.value = '';
+      const savedCount = results.length - failures.size;
+      if (savedCount > 0) {
+        getTable(userId ? `user-doc/user/${userId}` : "user-doc/profile", (data: UserDoc[]) => {
+          setDocs(data);
+          const profileDoc = data.find(doc => doc.detail === 'profile-image');
+          setProfileImageDoc(profileDoc || null);
+          if (profileDoc?.id) {
+            loadProfileImage(profileDoc.id);
+          } else {
+            setProfileImageUrl(undefined);
+          }
+        });
+        toast.success(`${savedCount} مدرک با موفقیت بارگذاری شد`);
       }
-    } catch (error) {
-      console.error('Error uploading document:', error);
+      if (failures.size > 0) {
+        setPendingDocuments((documents) => documents
+          .filter((document) => failures.has(document.id))
+          .map((document) => ({ ...document, error: failures.get(document.id) })));
+        toast.error(`${failures.size} مدرک بارگذاری نشد؛ می‌توانید دوباره تلاش کنید`);
+      } else {
+        setPendingDocuments([{ id: nextPendingDocumentId.current++, detail: '', files: [] }]);
+      }
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleAddDocumentFiles = (documentId: number, files: File[]) => {
+    if (!files.length) return;
+    const document = pendingDocuments.find((item) => item.id === documentId);
+    if (!document) return;
+    if (document.files.length + files.length > 20) {
+      toast.error('برای هر مدرک حداکثر ۲۰ فایل می‌توانید انتخاب کنید');
+      return;
+    }
+    setPendingDocuments((documents) => documents.map((item) => item.id === documentId
+      ? { ...item, files: [...item.files, ...files], error: undefined }
+      : item));
+  };
+
+  const handleAddPendingDocument = () => {
+    const id = nextPendingDocumentId.current++;
+    setPendingDocuments((documents) => [...documents, { id, detail: '', files: [] }]);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1090,42 +1121,105 @@ export default function ProfilePage() {
                           <Upload className="h-5 w-5 text-blue-600" />
                           افزودن مدرک جدید
                         </h3>
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                          <Input
-                            aria-label="موضوع مدرک"
-                            type='text'
-                            value={fileInputTitle}
-                            placeholder="موضوع فایل (اختیاری)"
-                            onChange={(e) => setFileInputTitle(e.target.value)}
-                            className="flex-1 h-11"
-                            disabled={uploading}
-                          />
-                          <Input
-                            aria-label="فایل مدرک"
-                            ref={fileInputRef}
-                            type="file"
-                            multiple
-                            accept="image/*,application/pdf"
-                            className="flex-1 h-11"
-                            disabled={uploading}
-                          />
-                          <Button
-                            onClick={handleAddDocument}
-                            disabled={uploading}
-                            className="gap-2 h-11"
-                          >
-                            {uploading ? (
-                              <>
-                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                در حال بارگذاری...
-                              </>
-                            ) : (
-                              <>
-                                <Upload className="h-4 w-4" />
-                                افزودن مدرک
-                              </>
-                            )}
-                          </Button>
+                        <div className="space-y-4" dir="rtl">
+                          {pendingDocuments.map((document, index) => (
+                            <div key={document.id} className="rounded-md border border-blue-200 bg-white p-3 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="font-medium">مدرک {index + 1}</span>
+                                {pendingDocuments.length > 1 && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label={`حذف مدرک ${index + 1}`}
+                                    onClick={() => setPendingDocuments((documents) => documents.filter((item) => item.id !== document.id))}
+                                    disabled={uploading}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                )}
+                              </div>
+                              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                                <Input
+                                  aria-label={index === 0 ? 'موضوع مدرک' : `موضوع مدرک ${index + 1}`}
+                                  type="text"
+                                  value={document.detail}
+                                  placeholder="موضوع فایل (اختیاری)"
+                                  onChange={(event) => {
+                                    const detail = event.target.value;
+                                    setPendingDocuments((documents) => documents.map((item) => item.id === document.id
+                                      ? { ...item, detail, error: undefined }
+                                      : item));
+                                  }}
+                                  className="flex-1 h-11"
+                                  disabled={uploading}
+                                />
+                                <Input
+                                  aria-label={index === 0 ? 'فایل مدرک' : `فایل مدرک ${index + 1}`}
+                                  type="file"
+                                  multiple
+                                  accept="image/*,application/pdf"
+                                  onChange={(event) => {
+                                    handleAddDocumentFiles(document.id, Array.from(event.currentTarget.files ?? []));
+                                    event.currentTarget.value = '';
+                                  }}
+                                  className="flex-1 h-11"
+                                  disabled={uploading}
+                                />
+                              </div>
+                              {document.files.length > 0 && (
+                                <ul className="space-y-1 text-sm" aria-label={`فایل‌های آماده بارگذاری مدرک ${index + 1}`}>
+                                  {document.files.map((file, fileIndex) => (
+                                    <li key={`${file.name}-${fileIndex}`} className="flex items-center justify-between gap-2">
+                                      <span className="truncate" title={file.name}>{file.name}</span>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        aria-label={`حذف فایل ${file.name} از مدرک ${index + 1}`}
+                                        onClick={() => setPendingDocuments((documents) => documents.map((item) => item.id === document.id
+                                          ? { ...item, files: item.files.filter((_, position) => position !== fileIndex), error: undefined }
+                                          : item))}
+                                        disabled={uploading}
+                                      >
+                                        <X className="h-4 w-4" />
+                                      </Button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              {document.error && <p role="alert" className="text-sm text-red-600">{document.error}</p>}
+                            </div>
+                          ))}
+                          <div className="flex flex-wrap gap-3">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={handleAddPendingDocument}
+                              disabled={uploading}
+                            >
+                              <Plus className="h-4 w-4 ml-1" />
+                              مدرک دیگر
+                            </Button>
+                            <Button
+                              type="button"
+                              onClick={handleAddDocument}
+                              disabled={uploading}
+                              className="gap-2 h-11"
+                            >
+                              {uploading ? (
+                                <>
+                                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                                  در حال بارگذاری...
+                                </>
+                              ) : (
+                                <>
+                                  <Upload className="h-4 w-4" />
+                                  افزودن مدرک
+                                </>
+                              )}
+                            </Button>
+                          </div>
                         </div>
                       </CardContent>
                     </Card>

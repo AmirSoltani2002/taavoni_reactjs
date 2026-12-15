@@ -154,6 +154,30 @@ export const uploadFile = async (
   }
 };
 
+export const createUserDocument = async (userId: number, detail: string, files: File[]): Promise<void> => {
+  const formData = new FormData();
+  formData.append('userId', String(userId));
+  formData.append('detail', detail);
+  files.forEach((file) => formData.append('file', file, file.name));
+
+  let response: Response;
+  try {
+    response = await fetch(`${api_base_url}/user-doc`, {
+      credentials: 'include',
+      method: 'POST',
+      body: formData,
+    });
+  } catch {
+    throw new Error('خطا در بارگذاری فایل');
+  }
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => null) as { message?: string | string[] } | null;
+    const message = Array.isArray(error?.message) ? error.message[0] : error?.message;
+    throw new Error(message ? getFarsiError(message) || 'خطا در بارگذاری فایل' : 'خطا در بارگذاری فایل');
+  }
+};
+
 // Multiple files upload
 export const uploadMultipleFiles = async (files: File[], endpoint: string = 'upload/multiple'): Promise<string[]> => {
   try {

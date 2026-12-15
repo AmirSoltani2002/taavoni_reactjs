@@ -36,6 +36,8 @@ function setupProfileRequests(
   ]
   let uploadedUserId: string | null = null
   let uploadedFilenames: string[] = []
+  const uploads: { userId: string | null; detail: string; fileCount: number }[] = []
+  const failedDetails = new Set<string>()
   let editedDetail: string | null = null
   let editedFilename: string | null = null
   let editedFilenames: string[] = []
@@ -112,18 +114,23 @@ function setupProfileRequests(
       const body = new TextDecoder().decode(await request.arrayBuffer())
       uploadedUserId = body.match(/name="userId"\r\n\r\n([^\r]+)/)?.[1] ?? null
       uploadedFilenames = Array.from(body.matchAll(/name="file"; filename="([^"]+)"/g), (match) => match[1])
+      const detail = body.match(/name="detail"\r\n\r\n([^\r]*)/)?.[1] ?? ''
+      uploads.push({ userId: uploadedUserId, detail, fileCount: uploadedFilenames.length })
+      if (failedDetails.has(detail)) {
+        return HttpResponse.json({ message: 'بارگذاری آزمایشی ناموفق بود' }, { status: 500 })
+      }
       documents = [
         ...documents,
         {
           ...documentRecord,
-          id: 11,
-          detail: body.match(/name="detail"\r\n\r\n([^\r]+)/)?.[1] ?? '',
+          id: 10 + documents.length,
+          detail,
           document: uploadedFilenames.length > 1 ? 'new-documents.zip' : 'new-document.pdf',
           validation: viewerType === 'admin' || viewerType === 'system',
           editedByInvestor: false,
         },
       ]
-      return HttpResponse.json(documents[1], { status: 201 })
+      return HttpResponse.json(documents[documents.length - 1], { status: 201 })
     }),
     http.delete(api_base_url + '/user-doc/:id', ({ params }) => {
       deletedIds.push(String(params.id))
@@ -180,8 +187,10 @@ function setupProfileRequests(
     verifiedIds,
     viewedIds,
     loadedSections,
+    failedDetails,
     getUploadedUserId: () => uploadedUserId,
     getUploadedFilenames: () => uploadedFilenames,
+    getUploads: () => uploads,
     getEditedDetail: () => editedDetail,
     getEditedFilename: () => editedFilename,
     getEditedFilenames: () => editedFilenames,
@@ -223,6 +232,104 @@ describe('ProfilePage documents access', () => {
     expect(await screen.findByText('مدارک مالک')).toBeVisible()
     expect(requests.getUploadedUserId()).toBe('7')
     expect(requests.getUploadedFilenames()).toHaveLength(2)
+  })
+
+  it('keeps files selected in separate rounds visible and lets the owner remove one before upload', async () => {
+    const requests = setupProfileRequests('free', 'free', false)
+    const user = userEvent.setup()
+    renderProfile(false)
+
+    await screen.findByText('کارت ملی')
+    const fileInput = screen.getByLabelText('فایل مدرک')
+    await user.upload(fileInput, new File(['one'], 'one.pdf', { type: 'application/pdf' }))
+    await user.upload(fileInput, new File(['two'], 'two.pdf', { type: 'application/pdf' }))
+
+    const pendingFiles = screen.getByRole('list', { name: 'فایل‌های آماده بارگذاری مدرک 1' })
+    expect(within(pendingFiles).getByText('one.pdf')).toBeVisible()
+    expect(within(pendingFiles).getByText('two.pdf')).toBeVisible()
+    expect(requests.getUploads()).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'حذف فایل one.pdf از مدرک 1' }))
+    expect(screen.queryByText('one.pdf')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'افزودن مدرک' }))
+
+    expect(await screen.findByText('بدون موضوع')).toBeVisible()
+    expect(requests.getUploads()).toEqual([{ userId: '7', detail: '', fileCount: 1 }])
+  })
+
+  it('submits several titled documents with separate file groups', async () => {
+    const requests = setupProfileRequests('admin', 'free')
+    const user = userEvent.setup()
+    renderProfile()
+
+    await screen.findByText('کارت ملی')
+    await user.type(screen.getByLabelText('موضوع مدرک'), 'مدرک اول')
+    await user.upload(screen.getByLabelText('فایل مدرک'), [
+      new File(['one'], 'one.pdf', { type: 'application/pdf' }),
+      new File(['two'], 'two.pdf', { type: 'application/pdf' }),
+    ])
+    await user.click(screen.getByRole('button', { name: 'مدرک دیگر' }))
+    await user.type(screen.getByLabelText('موضوع مدرک 2'), 'مدرک دوم')
+    await user.upload(screen.getByLabelText('فایل مدرک 2'), [
+      new File(['three'], 'three.pdf', { type: 'application/pdf' }),
+      new File(['four'], 'four.pdf', { type: 'application/pdf' }),
+    ])
+
+    expect(requests.getUploads()).toHaveLength(0)
+    expect(within(screen.getByRole('list', { name: 'فایل‌های آماده بارگذاری مدرک 2' })).getByText('four.pdf')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'افزودن مدرک' }))
+
+    expect(await screen.findByText('مدرک اول')).toBeVisible()
+    expect(screen.getByText('مدرک دوم')).toBeVisible()
+    expect(requests.getUploads()).toEqual([
+      { userId: '7', detail: 'مدرک اول', fileCount: 2 },
+      { userId: '7', detail: 'مدرک دوم', fileCount: 2 },
+    ])
+  })
+
+  it('requires files for every group and lets the user remove an empty group', async () => {
+    const requests = setupProfileRequests('admin', 'free')
+    const user = userEvent.setup()
+    renderProfile()
+
+    await screen.findByText('کارت ملی')
+    await user.upload(screen.getByLabelText('فایل مدرک'), new File(['one'], 'one.pdf', { type: 'application/pdf' }))
+    await user.click(screen.getByRole('button', { name: 'مدرک دیگر' }))
+    await user.click(screen.getByRole('button', { name: 'افزودن مدرک' }))
+
+    expect(requests.getUploads()).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'حذف مدرک 2' }))
+    await user.click(screen.getByRole('button', { name: 'افزودن مدرک' }))
+
+    await waitFor(() => expect(requests.getUploads()).toHaveLength(1))
+  })
+
+  it('keeps only failed document groups for retry after a partial upload', async () => {
+    const requests = setupProfileRequests('admin', 'free')
+    requests.failedDetails.add('مدرک دوم')
+    const user = userEvent.setup()
+    renderProfile()
+
+    await screen.findByText('کارت ملی')
+    await user.type(screen.getByLabelText('موضوع مدرک'), 'مدرک اول')
+    await user.upload(screen.getByLabelText('فایل مدرک'), new File(['one'], 'one.pdf', { type: 'application/pdf' }))
+    await user.click(screen.getByRole('button', { name: 'مدرک دیگر' }))
+    await user.type(screen.getByLabelText('موضوع مدرک 2'), 'مدرک دوم')
+    await user.upload(screen.getByLabelText('فایل مدرک 2'), new File(['two'], 'two.pdf', { type: 'application/pdf' }))
+    await user.click(screen.getByRole('button', { name: 'افزودن مدرک' }))
+
+    expect(await screen.findByText('مدرک اول')).toBeVisible()
+    expect(screen.getByText('بارگذاری آزمایشی ناموفق بود')).toBeVisible()
+    expect(screen.getByLabelText('موضوع مدرک')).toHaveValue('مدرک دوم')
+    expect(within(screen.getByRole('list', { name: 'فایل‌های آماده بارگذاری مدرک 1' })).getByText('two.pdf')).toBeVisible()
+
+    requests.failedDetails.clear()
+    await user.click(screen.getByRole('button', { name: 'افزودن مدرک' }))
+
+    expect(await screen.findByText('مدرک دوم')).toBeVisible()
+    expect(requests.getUploads().map((upload) => upload.detail)).toEqual([
+      'مدرک اول', 'مدرک دوم', 'مدرک دوم',
+    ])
   })
 
   it('creates one row for several files and downloads its ZIP from View', async () => {
