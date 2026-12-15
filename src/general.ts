@@ -97,7 +97,7 @@ export const fixDoubleEncodedFileName = (fileName: string): string => {
 // File upload function
 export const uploadFile = async (
   tableName: string, 
-  file: File, 
+  file: File | File[],
   options?: {titleName: string; titleValue: string}[], 
   userId?: number, 
   verbose: boolean = true
@@ -105,7 +105,9 @@ export const uploadFile = async (
   if(!userId){return 'no user';}
   try {
     const formData = new FormData();
-    formData.append('file', file);
+    for (const selectedFile of Array.isArray(file) ? file : [file]) {
+      formData.append('file', selectedFile);
+    }
     formData.append('userId', `${userId}`);
     options?.forEach(x => {
       if(x?.titleName) {

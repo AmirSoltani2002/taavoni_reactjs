@@ -35,8 +35,10 @@ function setupProfileRequests(
     },
   ]
   let uploadedUserId: string | null = null
+  let uploadedFilenames: string[] = []
   let editedDetail: string | null = null
   let editedFilename: string | null = null
+  let editedFilenames: string[] = []
   const deletedIds: string[] = []
   const verifiedIds: string[] = []
   const viewedIds: string[] = []
@@ -109,13 +111,14 @@ function setupProfileRequests(
     http.post(api_base_url + '/user-doc', async ({ request }) => {
       const body = new TextDecoder().decode(await request.arrayBuffer())
       uploadedUserId = body.match(/name="userId"\r\n\r\n([^\r]+)/)?.[1] ?? null
+      uploadedFilenames = Array.from(body.matchAll(/name="file"; filename="([^"]+)"/g), (match) => match[1])
       documents = [
         ...documents,
         {
           ...documentRecord,
           id: 11,
           detail: body.match(/name="detail"\r\n\r\n([^\r]+)/)?.[1] ?? '',
-          document: 'new-document.pdf',
+          document: uploadedFilenames.length > 1 ? 'new-documents.zip' : 'new-document.pdf',
           validation: viewerType === 'admin' || viewerType === 'system',
           editedByInvestor: false,
         },
@@ -142,12 +145,13 @@ function setupProfileRequests(
       const body = new TextDecoder().decode(await request.arrayBuffer())
       editedDetail = body.match(/name="detail"\r\n\r\n([^\r]*)/)?.[1] ?? ''
       editedFilename = body.match(/name="file"; filename="([^"]+)"/)?.[1] ?? null
+      editedFilenames = Array.from(body.matchAll(/name="file"; filename="([^"]+)"/g), (match) => match[1])
       documents = documents.map((document) =>
         document.id === Number(params.id)
           ? {
               ...document,
               detail: editedDetail || '',
-              document: editedFilename || document.document,
+              document: editedFilenames.length > 1 ? 'replacement-documents.zip' : editedFilename || document.document,
               validation:
                 viewerType === 'admin' || viewerType === 'system'
                   ? document.validation
@@ -177,8 +181,10 @@ function setupProfileRequests(
     viewedIds,
     loadedSections,
     getUploadedUserId: () => uploadedUserId,
+    getUploadedFilenames: () => uploadedFilenames,
     getEditedDetail: () => editedDetail,
     getEditedFilename: () => editedFilename,
+    getEditedFilenames: () => editedFilenames,
   }
 }
 
@@ -201,6 +207,79 @@ function renderProfile(selected = true) {
 }
 
 describe('ProfilePage documents access', () => {
+  it('lets an account owner upload several files as one dashboard row', async () => {
+    const requests = setupProfileRequests('free', 'free', false)
+    const user = userEvent.setup()
+    renderProfile(false)
+
+    await screen.findByText('کارت ملی')
+    await user.type(screen.getByLabelText('موضوع مدرک'), 'مدارک مالک')
+    await user.upload(screen.getByLabelText('فایل مدرک'), [
+      new File(['one'], 'one.pdf', { type: 'application/pdf' }),
+      new File(['two'], 'two.pdf', { type: 'application/pdf' }),
+    ])
+    await user.click(screen.getByRole('button', { name: 'افزودن مدرک' }))
+
+    expect(await screen.findByText('مدارک مالک')).toBeVisible()
+    expect(requests.getUploadedUserId()).toBe('7')
+    expect(requests.getUploadedFilenames()).toHaveLength(2)
+  })
+
+  it('creates one row for several files and downloads its ZIP from View', async () => {
+    const requests = setupProfileRequests('admin', 'free')
+    const user = userEvent.setup()
+    renderProfile()
+
+    await screen.findByText('کارت ملی')
+    await user.type(screen.getByLabelText('موضوع مدرک'), 'مدارک جدید')
+    await user.upload(screen.getByLabelText('فایل مدرک'), [
+      new File(['one'], 'one.pdf', { type: 'application/pdf' }),
+      new File(['two'], 'two.pdf', { type: 'application/pdf' }),
+    ])
+    await user.click(screen.getByRole('button', { name: 'افزودن مدرک' }))
+
+    expect(await screen.findByText('مدارک جدید')).toBeVisible()
+    expect(requests.getUploadedFilenames()).toHaveLength(2)
+    const row = screen.getByText('مدارک جدید').closest('tr') as HTMLTableRowElement
+    expect(row).not.toBeNull()
+    await user.click(within(row).getByRole('button', { name: 'عملیات' }))
+
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:archive')
+    let downloadName = ''
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloadName = this.download
+    })
+    await user.click(await screen.findByRole('button', { name: /مشاهده مدرک/ }))
+
+    await waitFor(() => expect(requests.viewedIds).toEqual(['11']))
+    expect(downloadName).toBe('مدارک جدید.zip')
+    expect(open).not.toHaveBeenCalled()
+
+    await user.click(within(row).getByTitle('دریافت فایل'))
+    await waitFor(() => expect(requests.viewedIds).toEqual(['11', '11']))
+    expect(downloadName).toBe('مدارک جدید.zip')
+  })
+
+  it('replaces an existing row with a multiple-file selection', async () => {
+    const requests = setupProfileRequests('admin', 'free')
+    const user = userEvent.setup()
+    renderProfile()
+
+    await waitFor(() => expect(requests.loadedSections.size).toBe(5))
+    const row = (await screen.findByText('کارت ملی')).closest('tr') as HTMLTableRowElement
+    await user.click(within(row).getByRole('button', { name: 'عملیات' }))
+    await user.click(await screen.findByRole('button', { name: /ویرایش مدرک/ }))
+    await user.upload(screen.getByLabelText('فایل جایگزین مدرک'), [
+      new File(['one'], 'one.pdf', { type: 'application/pdf' }),
+      new File(['two'], 'two.pdf', { type: 'application/pdf' }),
+    ])
+    await user.click(screen.getByRole('button', { name: 'ذخیره تغییرات' }))
+
+    await waitFor(() => expect(requests.getEditedFilenames()).toHaveLength(2))
+    expect(screen.getByText('کارت ملی')).toBeVisible()
+  })
+
   it('lets an administrator add and remove an investor document', async () => {
     const requests = setupProfileRequests('admin', 'free')
     const user = userEvent.setup()

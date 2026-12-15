@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useRef } from "react";
 import {
   FRONT_PRESENCE_TYPE_OPTIONS,
   getDocsColumns,
+  isDocumentArchive,
   getFrontPresenceTypeLabel,
   getIsargarRelationLabel,
   getIsargaryTypeLabel,
@@ -149,6 +150,10 @@ export default function ProfilePage() {
   const handleViewDocument = async (document: UserDoc) => {
     if (!document.id) {
       toast.error('فایل موجود نیست');
+      return;
+    }
+    if (isDocumentArchive(document.document)) {
+      await downloadDocument(document.id, 'user-doc', `${document.detail || 'document'}.zip`, true);
       return;
     }
     const url = await getImageBlobUrl(document.id, 'user-doc', true);
@@ -492,14 +497,14 @@ export default function ProfilePage() {
 
   const handleAddDocument = async () => {
     if(!user){return}
-    const file = fileInputRef.current?.files?.[0];
-    if (!file) {
+    const files = Array.from(fileInputRef.current?.files ?? []);
+    if (!files.length) {
       toast.error("لطفاً یک فایل انتخاب کنید");
       return;
     }
     setUploading(true);
     try {
-      await uploadFile("user-doc", file, [
+      await uploadFile("user-doc", files, [
         {
           titleName: 'detail',
           titleValue: fileInputTitle,
@@ -1099,6 +1104,7 @@ export default function ProfilePage() {
                             aria-label="فایل مدرک"
                             ref={fileInputRef}
                             type="file"
+                            multiple
                             accept="image/*,application/pdf"
                             className="flex-1 h-11"
                             disabled={uploading}
