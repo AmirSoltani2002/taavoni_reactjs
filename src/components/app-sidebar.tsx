@@ -1,4 +1,4 @@
-import { Building, ChevronDown, Home, User, Clipboard, CreditCard, KeyRound, LogOut, Crown, Award, BookOpen } from "lucide-react"
+import { Building, ChevronDown, Home, User, Clipboard, CreditCard, KeyRound, LogOut, Crown, Award, BookOpen, ShieldCheck } from "lucide-react"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useEffect, useState } from "react";
 import { type User as UserType } from "@/pages/users/columns";
@@ -182,7 +182,12 @@ export function AppSidebar() {
           url: "#",
           icon: KeyRound,
           onClick: () => setIsAssignDialogOpen(true)
-        }
+        },
+        ...(userInfo?.type === 'system' ? [{
+          title: "مدیریت دسترسی‌ها",
+          url: "/access-management",
+          icon: ShieldCheck,
+        }] : []),
       ])
     } else {
       setItems([
