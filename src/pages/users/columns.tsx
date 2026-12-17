@@ -1,5 +1,5 @@
 import { type ColumnDef } from "@tanstack/react-table"
-import { CheckCircle2, CircleCheckBig, Crown, Download, XCircle } from "lucide-react";
+import { CheckCircle2, CircleCheckBig, Crown, Download, ShieldCheck, XCircle } from "lucide-react";
 import { downloadDocument } from "@/general";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -135,11 +135,12 @@ export const columns: ColumnDef<User>[] = [
         header: "نام",
         cell: ({row}) => {
             const u = row.original;
-            const Badge = (u.type === 'system' || u.type === 'admin') ? Crown : u.accepted ? CircleCheckBig : null;
-            const badgeColor = Badge === Crown ? 'purple' : 'green'
+            const Icon = u.type === 'system' ? Crown : u.type === 'admin' ? ShieldCheck : u.accepted ? CircleCheckBig : null;
+            const iconColor = u.type === 'system' ? 'purple' : u.type === 'admin' ? 'blue' : 'green';
+            const iconLabel = u.type === 'system' ? 'مدیر سامانه' : u.type === 'admin' ? 'ادمین' : 'تایید شده';
             return <span>
                 {row.original.name}
-                {Badge && <Badge className="m-1" size={15} style={{display: 'inline', color: `var(--color-${badgeColor}-500)`}} />}
+                {Icon && <Icon role="img" aria-label={iconLabel} className="m-1" size={15} style={{display: 'inline', color: `var(--color-${iconColor}-500)`}} />}
             </span>
         }
     },

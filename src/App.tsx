@@ -24,6 +24,7 @@ import ProjectUnits from "./pages/projects/units";
 import PreSellingList from "./pages/preselling/list";
 import ScoresList from "./pages/scores/list";
 import GuidePage from "./pages/guide";
+import AccessManagement from "./pages/access-management";
 
 function App() {
   return (
@@ -59,6 +60,7 @@ function App() {
                   <Route path="/unit/:id" element={<SubProjectDetail />} />
                   <Route path="/scores/list" element={<ScoresList />} />
                   <Route path="/guide" element={<GuidePage />} />
+                  <Route path="/access-management" element={<AccessManagement />} />
                   <Route path="/*" element={<LockedPage />} />
                 </Routes>
               </Layout>

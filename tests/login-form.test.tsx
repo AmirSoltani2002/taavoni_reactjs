@@ -72,6 +72,42 @@ describe('LoginForm', () => {
     })
   })
 
+  it('lets a system user enter through the manager choice', async () => {
+    server.use(
+      http.post(api_base_url + '/auth/national/', () => HttpResponse.json({ authenticated: true })),
+      http.get(api_base_url + '/users/profile', () => HttpResponse.json({ id: 3, type: 'system' })),
+    )
+    const user = userEvent.setup()
+    renderLogin('system')
+
+    await user.type(screen.getByLabelText('کد ملی'), '1234567890')
+    await user.type(screen.getByLabelText('رمزعبور'), 'safe-password')
+    await user.click(screen.getByRole('button', { name: 'ورود' }))
+
+    expect(await screen.findByRole('heading', { name: 'پیشخوان' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { entry: 'system', account: 'admin' },
+    { entry: 'admin', account: 'system' },
+  ])('shows the existing continue dialog when a $account user chooses $entry', async ({ entry, account }) => {
+    server.use(
+      http.post(api_base_url + '/auth/national/', () => HttpResponse.json({ authenticated: true })),
+      http.get(api_base_url + '/users/profile', () => HttpResponse.json({ id: 3, type: account })),
+    )
+    const user = userEvent.setup()
+    renderLogin(entry)
+
+    await user.type(screen.getByLabelText('کد ملی'), '1234567890')
+    await user.type(screen.getByLabelText('رمزعبور'), 'safe-password')
+    await user.click(screen.getByRole('button', { name: 'ورود' }))
+
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'بله، ادامه می‌دهم' }))
+    expect(await screen.findByRole('heading', { name: 'پیشخوان' })).toBeVisible()
+  })
+
   it('navigates to the dashboard after confirming a role mismatch', async () => {
     server.use(
       http.post(api_base_url + '/auth/national/', () =>

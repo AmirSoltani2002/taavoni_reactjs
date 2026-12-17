@@ -39,12 +39,12 @@ export function LoginForm({
     getTable('users/profile', (user: User | {error?: any}) => {
       if (user && !('error' in user)) {
         const userType = (user as User).type || '';
-        const isAdminUser = ['admin', 'system'].includes(userType);
-        const isAdminLogin = type === 'admin';
-        console.log({userType, isAdminUser, isAdminLogin});
-        
         // Check if login type matches user role
-        const roleMismatch = (isAdminLogin && !isAdminUser) || (!isAdminLogin && isAdminUser);
+        const roleMismatch = type === 'admin'
+          ? userType !== 'admin'
+          : type === 'system'
+            ? userType !== 'system'
+            : ['admin', 'system'].includes(userType);
         
         if (roleMismatch) {
           // Show dialog before navigating
