@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { getTable, updateTableRow } from "@/general";
 import type { SubProject } from "../projects/columns";
@@ -18,6 +19,7 @@ interface UserProjectsProps {
     isAdmin?: boolean;
 }
 const UserProjects = ({ user, isSelf = false, isAdmin = false }: UserProjectsProps) => {
+    const { can } = usePermissions()
     const navigate = useNavigate();
     const [projects, setProjects] = useState<SubProject[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -102,6 +104,7 @@ const UserProjects = ({ user, isSelf = false, isAdmin = false }: UserProjectsPro
                     <Trash2 />
                     <span>واگذاری واحد</span>
                 </div>,
+                action: "units.assign" as const,
                 onClick: handleUnassign,
             }
         ];
@@ -112,7 +115,7 @@ const UserProjects = ({ user, isSelf = false, isAdmin = false }: UserProjectsPro
                 {isSelf ? 'پروژه های شما' : `پروژه های ${user?.name && user?.lastName ? `${user.name} ${user.lastName}` : user?.name || user?.lastName || 'کاربر'}`}
             </h1>
             {isAdmin && !isSelf && <div>
-                <Button variant="outline" className="gap-2 shadow-md" onClick={() => navigate(isSelf ? `/users/${userId}/assign-project` : `/users/${user?.id}/assign-project`)}>
+                <Button disabled={!can("units.assign")} variant="outline" className="gap-2 shadow-md" onClick={() => navigate(isSelf ? `/users/${userId}/assign-project` : `/users/${user?.id}/assign-project`)}>
                     اعطای پروژه جدید به کاربر
                 </Button>
             </div>}
@@ -132,7 +135,7 @@ const UserProjects = ({ user, isSelf = false, isAdmin = false }: UserProjectsPro
             {isLoading && <PageLoader />}
 
             {/* Confirmation Dialog */}
-            <Dialog open={!!confirmUnassignDialog} onOpenChange={(open) => !open && setConfirmUnassignDialog(null)}>
+            <Dialog open={!!confirmUnassignDialog && can("units.assign")} onOpenChange={(open) => !open && setConfirmUnassignDialog(null)}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>واگذاری واحد</DialogTitle>
@@ -164,7 +167,7 @@ const UserProjects = ({ user, isSelf = false, isAdmin = false }: UserProjectsPro
 
             {/* User Select Dialog */}
             <UserSelectDialog 
-                open={showUserSelectDialog} 
+                open={showUserSelectDialog && can("units.assign")}
                 onOpenChange={setShowUserSelectDialog}
                 {...(pendingSubProjectId ? { subProjectId: pendingSubProjectId } : {})}
                 onAssignComplete={loadProjects}

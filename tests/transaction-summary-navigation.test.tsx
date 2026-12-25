@@ -10,6 +10,8 @@ describe('Receipt summary navigation', () => {
   it.each(['admin', 'system'])('shows the four ordered receipt links for %s and loads each summary route', async type => {
     server.use(
       http.get(api_base_url + '/users/profile', () => HttpResponse.json({ id: 1, type, accepted: true })),
+      http.get(api_base_url + '/access-management/me', () => HttpResponse.json({ type, disabledActions: [] })),
+      http.get(api_base_url + '/other-tickets/profile', () => HttpResponse.json([])),
       http.get(api_base_url + '/transaction', () => HttpResponse.json([])),
       http.get(api_base_url + '/final-transaction', () => HttpResponse.json([])),
     )
@@ -31,7 +33,10 @@ describe('Receipt summary navigation', () => {
   })
 
   it('keeps summary links hidden from regular users', async () => {
-    server.use(http.get(api_base_url + '/users/profile', () => HttpResponse.json({ id: 1, type: 'free', accepted: true })))
+    server.use(
+      http.get(api_base_url + '/users/profile', () => HttpResponse.json({ id: 1, type: 'free', accepted: true })),
+      http.get(api_base_url + '/access-management/me', () => HttpResponse.json({ type: 'free', disabledActions: [] })),
+    )
     window.history.replaceState({}, '', '/transactions/preselling/sumlist')
     const user = userEvent.setup()
     render(<App />)

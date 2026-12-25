@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ export default function ProjectCreate({
   isEdit = false, 
   onBack 
 }: ProjectCreateProps = {}) {
+  const { can } = usePermissions()
   const navigate = useNavigate();
   const { projectId } = useParams();
   const [loading, setLoading] = useState(false);
@@ -361,7 +363,6 @@ export default function ProjectCreate({
             options: unit.options,
             direction: unit.direction,
             unitNumber: unit.unitNumber,
-            userId: unit.userId,
             blockId: unit.blockId ? persistedBlockIds.get(unit.blockId) ?? unit.blockId : undefined,
           };
           if (unit.id && unit.id > 0) {
@@ -429,7 +430,7 @@ export default function ProjectCreate({
                 direction: unit.direction,
                 unitNumber: unit.unitNumber,
                 blockId: unit.blockId ? persistedBlockIds.get(unit.blockId) : undefined,
-                userId: user?.id
+                userId: can("units.assign") ? user?.id : undefined
               };
             });
             

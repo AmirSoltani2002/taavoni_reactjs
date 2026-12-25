@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { getColumns, getTransactionOptions, type Transaction } from "./columns"
 import { DataTable } from "@/components/ui/data-table"
 import { getTable } from "@/general"
@@ -11,6 +12,7 @@ import { UserSelect } from "@/components/user-select"
 import TransactionEditDialog from "./transaction-edit-dialog"
 
 export default function TransactionsList() {
+    const { can } = usePermissions()
     const [data, setData] = useState<Transaction[]>([])
     const [userInfo, setUserInfo] = useState<User>()
     const [isLoading, setIsLoading] = useState(true)
@@ -309,6 +311,7 @@ export default function TransactionsList() {
                             columns={getColumns()} 
                             data={filteredData} 
                             tableName="transaction"
+                            disableDelete={() => !can("payments.delete")}
                             onRefresh={refreshData}
                             options={getTransactionOptions(refreshData, userInfo, setEditingTransaction)}
                         />

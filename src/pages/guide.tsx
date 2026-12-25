@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions"
+import type { Action } from "@/lib/access"
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,11 +30,13 @@ interface GuideStep {
   steps: string[];
   route?: string;
   tourTarget?: string;
+  action?: Action;
 }
 
 const adminGuides: GuideStep[] = [
   {
     id: "add-user",
+    action: "users.manage",
     title: "افزودن کاربر جدید",
     description: "راهنمای کامل برای ایجاد حساب کاربری جدید",
     steps: [
@@ -48,6 +52,7 @@ const adminGuides: GuideStep[] = [
   },
   {
     id: "verify-user",
+    action: "users.approve",
     title: "تایید کاربر",
     description: "راهنمای تایید حساب کاربری کاربران",
     steps: [
@@ -63,6 +68,7 @@ const adminGuides: GuideStep[] = [
   },
   {
     id: "preselling",
+    action: "presales.manage",
     title: "اعطای پیش‌فروش به کاربر",
     description: "راهنمای ثبت پیش‌فروش برای کاربران",
     steps: [
@@ -79,6 +85,7 @@ const adminGuides: GuideStep[] = [
   },
   {
     id: "assign-subproject",
+    action: "units.assign",
     title: "اعطای واحد به کاربر",
     description: "راهنمای اختصاص واحد مسکونی به کاربر",
     steps: [
@@ -96,6 +103,7 @@ const adminGuides: GuideStep[] = [
   },
   {
     id: "verify-transaction",
+    action: "payments.approve",
     title: "تایید تراکنش‌ها",
     description: "راهنمای بررسی و تایید تراکنش‌های کاربران",
     steps: [
@@ -165,6 +173,7 @@ interface TourStep {
 }
 
 export default function GuidePage() {
+  const { can } = usePermissions()
   const navigate = useNavigate();
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -289,6 +298,7 @@ export default function GuidePage() {
               <Separator className="my-4" />
               <div className="flex gap-2">
                 <Button
+                  disabled={guide.action && !can(guide.action)}
                   onClick={() => startTour(guide)}
                   className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
                 >
@@ -298,6 +308,7 @@ export default function GuidePage() {
                 {guide.route && (
                   <Button
                     variant="outline"
+                    disabled={guide.action && !can(guide.action)}
                     onClick={() => navigate(guide.route!)}
                     className="flex-1"
                   >

@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions"
+import { refreshOnDenied } from "@/lib/access"
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +59,7 @@ export default function PresellingTransactionCreate({
     isEdit = false,
 }: PresellingTransactionCreateProps) {
     const isAdmin = ['admin', 'system'].includes(userInfo?.type || '');
+    const { can } = usePermissions()
     const paymentDetailsRequired = !isAdmin;
     const [form, setForm] = useState<PresellingTransactionFormData>(() => ({
         ...initialState,
@@ -160,6 +163,7 @@ export default function PresellingTransactionCreate({
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!can("payments.manage")) return;
 
         if (!form.amount || form.amount <= 0) {
             toast.error('لطفا مبلغ را وارد کنید');
@@ -217,7 +221,7 @@ export default function PresellingTransactionCreate({
             formData.append('presellingId', form.presellingId.toString());
             formData.append('date', form.date);
             
-            if (isAdmin) {
+            if (isAdmin && can("payments.approve")) {
                 formData.append('isConfirmed', (form.isConfirmed !== false).toString());
             }
 
@@ -233,6 +237,7 @@ export default function PresellingTransactionCreate({
                 body: formData
             });
 
+            refreshOnDenied(response);
             if (response.ok) {
                 const data = await response.json();
                 if(data && data.id){
@@ -438,7 +443,8 @@ export default function PresellingTransactionCreate({
                     <div className="flex items-center space-x-2 space-x-reverse">
                         <Checkbox
                             id="isConfirmed"
-                            checked={form.isConfirmed !== false}
+                            disabled={!can("payments.approve")}
+                            checked={can("payments.approve") && form.isConfirmed !== false}
                             onCheckedChange={(checked) => {
                                 setForm((prev) => ({ ...prev, isConfirmed: checked as boolean }));
                             }}
@@ -447,6 +453,10 @@ export default function PresellingTransactionCreate({
                             تایید شده
                         </Label>
                     </div>
+                )}
+
+                {isAdmin && !can("payments.approve") && (
+                    <p className="text-sm text-muted-foreground">این رسید پس از ذخیره در انتظار تأیید خواهد بود.</p>
                 )}
 
                 {/* File Upload */}
@@ -516,7 +526,7 @@ export default function PresellingTransactionCreate({
             </div>
 
             <div className="flex gap-3 pt-4">
-                <Button type="submit" disabled={isLoading} className="flex-1">
+                <Button type="submit" disabled={isLoading || !can("payments.manage")} className="flex-1">
                     {isLoading ? (isEdit ? 'در حال ذخیره...' : 'در حال ثبت...') : (isEdit ? 'ذخیره تغییرات' : 'ثبت رسید پرداخت')}
                 </Button>
                 {onCancel && (

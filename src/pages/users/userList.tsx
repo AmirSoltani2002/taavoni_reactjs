@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { columns, type User } from "./columns"
 import { DataTable } from "@/components/ui/data-table"
 import { getTable, updateTableRow } from "@/general"
@@ -10,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Search } from "lucide-react"
 
 export default function UsersList() {
+    const { can, canEditUser, isAdmin } = usePermissions()
     const [data, setData] = useState<User[]>([])
     const [isLoading, setIsLoading] = useState(false)
     const [searchQuery, setSearchQuery] = useState("")
@@ -95,9 +97,12 @@ export default function UsersList() {
                     loadUsers();
                 }} 
                 editComponent={UserCreate}
-                options={[
+                disableEdit={row => !canEditUser(row.type)}
+                disableDelete={row => !can("users.delete") || (isAdmin && (row.type === "admin" || row.type === "system"))}
+                options={user => [
                     {
                         title: 'تایید کاربر',
+                        disabled: !can('users.approve') || (isAdmin && (user.type === 'admin' || user.type === 'system')),
                         onClick: async(row) => {
                             setIsLoading(true);
                             if(row.id){

@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { getFinalTransactionColumns, getFinalTransactionOptions, type FinalTransaction } from "./columns"
 import { DataTable } from "@/components/ui/data-table"
 import { getTable } from "@/general"
@@ -23,6 +24,7 @@ import { useNavigate } from "react-router-dom"
 
 export default function FinalTransactionsList() {
     const navigate = useNavigate()
+    const { can } = usePermissions()
     const [data, setData] = useState<FinalTransaction[]>([])
     const [userInfo, setUserInfo] = useState<User>()
     const [isLoading, setIsLoading] = useState(true)
@@ -212,7 +214,7 @@ export default function FinalTransactionsList() {
                             <DialogTrigger asChild>
                                 <Button 
                                     className="gap-2 shadow-md"
-                                    disabled={!['admin', 'system'].includes(userInfo?.type || '') && !userInfo?.accepted}
+                                    disabled={!can("payments.manage") || (!['admin', 'system'].includes(userInfo?.type || '') && !userInfo?.accepted)}
                                     title={!['admin', 'system'].includes(userInfo?.type || '') && !userInfo?.accepted ? 'برای ثبت رسید پرداخت، ابتدا باید حساب کاربری شما تایید شود' : ''}
                                 >
                                     <Plus className="w-4 h-4" />
@@ -357,6 +359,7 @@ export default function FinalTransactionsList() {
                             columns={getFinalTransactionColumns()} 
                             data={filteredData} 
                             tableName="final-transaction"
+                            disableDelete={() => !can("payments.delete")}
                             onRefresh={refreshData}
                             options={getFinalTransactionOptions(refreshData, userInfo, setEditingTransaction)}
                             exportFileName={['admin', 'system'].includes(userInfo?.type || '') ? 'final-transactions.xlsx' : undefined}

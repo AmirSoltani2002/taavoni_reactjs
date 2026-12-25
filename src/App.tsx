@@ -1,3 +1,4 @@
+import { ActionRoute } from "./components/app/permissions"
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Welcome from "./pages/welcome";
 import {Signin} from "./pages/signin";
@@ -39,8 +40,8 @@ function App() {
               <Layout>
                 <Routes>
                   <Route path="/dashboard" element={<ProfilePage />} />
-                  <Route path="/projects/create" element={<ProjectCreate />} />
-                  <Route path="/projects/edit/:projectId" element={<ProjectCreate />} />
+                  <Route path="/projects/create" element={<ActionRoute action="projects.manage"><ProjectCreate /></ActionRoute>} />
+                  <Route path="/projects/edit/:projectId" element={<ActionRoute action="projects.manage"><ProjectCreate /></ActionRoute>} />
                   <Route path="/projects/list" element={<ProjectsList />} />
                   <Route path="/projects/:projectId/units" element={<ProjectUnits />} />
                   <Route path="/projects/preselling/list" element={<PreSellingList />} />
@@ -53,10 +54,10 @@ function App() {
                   <Route path="/transactions/final/sumlist" element={<TransactionSummaryList key="final" type="final" />} />
                   <Route path="/transactions/final/list" element={<FinalTransactionsList />} />
                   <Route path="/users/list" element={<UsersList />} />
-                  <Route path="/users/create" element={<UserCreate />} />
+                  <Route path="/users/create" element={<ActionRoute action="users.manage"><UserCreate /></ActionRoute>} />
                   <Route path="/users/:userId" element={<ProfilePage />} />
-                  <Route path="/users/:userId/assign-project" element={<AssignProject />} />
-                  <Route path="/users/:userId/assign-project/:subProjectId" element={<AssignProject />} />
+                  <Route path="/users/:userId/assign-project" element={<ActionRoute action="units.assign"><AssignProject /></ActionRoute>} />
+                  <Route path="/users/:userId/assign-project/:subProjectId" element={<ActionRoute action="units.assign"><AssignProject /></ActionRoute>} />
                   <Route path="/unit/:id" element={<SubProjectDetail />} />
                   <Route path="/scores/list" element={<ScoresList />} />
                   <Route path="/guide" element={<GuidePage />} />
