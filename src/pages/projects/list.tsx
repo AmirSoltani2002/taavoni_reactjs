@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { columns, type Project } from "./columns"
 import { DataTable } from "@/components/ui/data-table"
 import { getTable } from "@/general"
@@ -14,6 +15,7 @@ import { useNavigate } from "react-router-dom"
 import type { User } from "../users/columns"
 
 export default function ProjectsList() {
+    const { can } = usePermissions()
     const [data, setData] = useState<Project[]>([])
     const [userInfo, setUserInfo] = useState<User>()
     const [selectedImage, setSelectedImage] = useState<{url: string, title: string} | undefined>()
@@ -118,6 +120,7 @@ export default function ProjectsList() {
                         {['admin', 'system'].includes(userInfo?.type || '') && <div className="flex flex-col sm:flex-row gap-3">
                             <Button 
                                 className="gap-2 shadow-md"
+                                disabled={!can('projects.manage')}
                                 onClick={() => navigate('/projects/create')}
                             >
                                 <Plus className="w-4 h-4" />
@@ -193,7 +196,8 @@ export default function ProjectsList() {
                                 data={data} 
                                 tableName="projects" 
                                 onRefresh={refreshData}
-                                onClickRow={(row) => row.id && navigate(`/projects/edit/${row.id}`)}
+                                disableDelete={() => !can("projects.delete")}
+                                onClickRow={can("projects.manage") ? (row) => row.id && navigate("/projects/edit/" + row.id) : undefined}
                                 options={tableOptions}
                                 exportFileName={['admin', 'system'].includes(userInfo?.type || '') ? 'projects.xlsx' : undefined}
                             />
@@ -221,6 +225,7 @@ export default function ProjectsList() {
                         </p>
                         <div className="flex gap-3">
                             <Button
+                                disabled={!can("projects.manage")}
                                 onClick={() => {
                                     if (editingProject.id) {
                                         navigate(`/projects/edit/${editingProject.id}`);
@@ -267,6 +272,7 @@ export default function ProjectsList() {
                             </Button>
                             <Button
                                 variant="destructive"
+                                disabled={!can("projects.delete")}
                                 onClick={() => handleDelete(deletingProject)}
                                 className="gap-2"
                             >
@@ -279,7 +285,7 @@ export default function ProjectsList() {
             )}
 
             {/* Create Project Modal */}
-            {showCreateModal && (
+            {showCreateModal && can("projects.manage") && (
                 <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
                     <DialogContent className="w-screen h-screen max-w-none max-h-none m-0 rounded-none border-0 p-0">
                         <div className="h-full bg-gradient-to-br from-slate-50 to-slate-100">

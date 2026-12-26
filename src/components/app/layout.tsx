@@ -1,3 +1,4 @@
+import { PermissionsProvider } from "./permissions"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/app-sidebar"
 import Cookies from 'js-cookie';
@@ -20,6 +21,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           position: relative !important;
         }
       `}</style>
+      <PermissionsProvider>
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar />
         <SidebarInset>
@@ -29,6 +31,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <TourOverlay />
         </SidebarInset>
       </SidebarProvider>
+      </PermissionsProvider>
     </>
   )
 }

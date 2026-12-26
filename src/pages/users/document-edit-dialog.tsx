@@ -1,3 +1,4 @@
+import { refreshOnDenied } from "@/lib/access"
 import { useState } from "react";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -47,6 +48,7 @@ export default function DocumentEditDialog({
         body: formData,
       });
 
+      refreshOnDenied(response)
       if (!response.ok) {
         const error = (await response.json().catch(() => null)) as {
           message?: string | string[];

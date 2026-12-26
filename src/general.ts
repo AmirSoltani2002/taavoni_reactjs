@@ -1,3 +1,4 @@
+import { refreshOnDenied } from "@/lib/access"
 import { api_base_url } from "./config";
 import { toast } from "sonner";
 
@@ -124,6 +125,7 @@ export const uploadFile = async (
       body: formData
     });
     
+    refreshOnDenied(response);
     if (response.ok) {
       const data = await response.json();
       return data.url || data.filename || data.path;
@@ -171,6 +173,7 @@ export const createUserDocument = async (userId: number, detail: string, files: 
     throw new Error('خطا در بارگذاری فایل');
   }
 
+  refreshOnDenied(response);
   if (!response.ok) {
     const error = await response.json().catch(() => null) as { message?: string | string[] } | null;
     const message = Array.isArray(error?.message) ? error.message[0] : error?.message;
@@ -194,6 +197,7 @@ export const uploadMultipleFiles = async (files: File[], endpoint: string = 'upl
       body: formData
     });
     
+    refreshOnDenied(response);
     if (response.ok) {
       const data = await response.json();
       // Usually returns { files: [{ url: '...' }, { url: '...' }] }
@@ -235,6 +239,7 @@ export const uploadProjectDoc = async (
       body: formData
     });
     
+    refreshOnDenied(response);
     if (response.ok) {
       const data = await response.json();
       return data;
@@ -271,6 +276,7 @@ export const getTable = async(tableName: string, onGot?: (data: any) => void, ve
       headers: {
       }
     });
+    refreshOnDenied(resp);
     if(resp.ok){
       const data = await resp.json();
       if(onGot){
@@ -341,6 +347,7 @@ export const postTable = async(tableName: string, row: any, onPosted?: (data: an
       },
       body: JSON.stringify(row)
     });
+    refreshOnDenied(resp);
     if(resp.ok){
       const data = await resp.json();
       console.info({data});
@@ -389,6 +396,7 @@ export const deleteTableRow = async(tableName: string, id: number, onDeleted?: (
       headers: {
       }
     });
+    refreshOnDenied(resp);
     if(resp.ok){
       const data = await resp.json();
       console.info({data});
@@ -610,6 +618,7 @@ export const updateTableRow = async(tableName: string, id: number | string, row:
       },
       body: JSON.stringify(row)
     });
+    refreshOnDenied(resp);
     if(resp.ok){
       const data = await resp.json();
       console.info({data});

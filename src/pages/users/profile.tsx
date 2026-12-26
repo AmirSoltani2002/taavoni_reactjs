@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { useCallback, useEffect, useState, useRef } from "react";
 import {
   FRONT_PRESENCE_TYPE_OPTIONS,
@@ -121,6 +122,11 @@ export default function ProfilePage() {
   } | null>(null);
   const [creatingTransaction, setCreatingTransaction] = useState<'preselling' | 'final' | null>(null);
   const [editingDocument, setEditingDocument] = useState<UserDoc | null>(null);
+  const { can, canEditUser, isAdmin } = usePermissions()
+  const profileAllowed = !userId || canEditUser(user?.type)
+  const documentsAllowed = !userId || can("documents.manage")
+  const approvalAllowed = can("users.approve") && !(isAdmin && (user?.type === "admin" || user?.type === "system"))
+  const passwordAllowed = !userId || can("users.resetPassword")
   const canManageDocuments = Boolean(
     user &&
     viewer &&
@@ -168,6 +174,7 @@ export default function ProfilePage() {
   const documentOptions = canManageDocuments
     ? (document: UserDoc) => {
       const options: {
+        disabled?: boolean;
         title: React.ReactNode;
         onClick: () => void | Promise<void>;
       }[] = [
@@ -193,6 +200,7 @@ export default function ProfilePage() {
               ویرایش مدرک
             </>
           ),
+          disabled: !documentsAllowed,
           onClick: () => setEditingDocument(document),
         });
       }
@@ -204,6 +212,7 @@ export default function ProfilePage() {
             تایید مدرک
           </>
         ),
+        disabled: !can("documents.verify"),
         onClick: async () => {
           if (!document.id || document.validation) return;
           await updateTableRow('user-doc', `${document.id}/verify`, {}, (data) => {
@@ -615,6 +624,7 @@ export default function ProfilePage() {
   };
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!profileAllowed) return;
     const validationError = getIsargaryValidationError();
     if (validationError) {
       toast.error(validationError);
@@ -639,6 +649,7 @@ export default function ProfilePage() {
   };
 
   const handlePasswordSubmit = async () => {
+    if (!passwordAllowed) return;
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
       toast.error("رمز عبور جدید و تأیید آن مطابقت ندارند");
       return;
@@ -705,8 +716,9 @@ export default function ProfilePage() {
                     کاربر تایید شده
                   </Badge>
                   <button
+                    disabled={!approvalAllowed}
                     onClick={() => setShowDeactivateDialog(true)}
-                    className="cursor-pointer text-red-600 hover:text-red-700 text-sm font-medium underline-offset-4 hover:underline transition-colors"
+                    className="disabled:opacity-50 disabled:grayscale cursor-pointer text-red-600 hover:text-red-700 text-sm font-medium underline-offset-4 hover:underline transition-colors"
                   >
                     غیر فعال کردن حساب کاربری
                   </button>
@@ -714,6 +726,7 @@ export default function ProfilePage() {
               ) : (
                 <Button 
                   variant="default" 
+                  disabled={!approvalAllowed}
                   onClick={async() => {
                     setIsLoading(true);
                     await updateTableRow(`users`, userId, {accepted: true}, () => {
@@ -753,6 +766,7 @@ export default function ProfilePage() {
                 </Button>
                 <Button
                   variant="destructive"
+                  disabled={!approvalAllowed}
                   onClick={async () => {
                     if (!userId) return;
                     setIsLoading(true);
@@ -776,6 +790,9 @@ export default function ProfilePage() {
         </div>
         
         {/* Main Content with Tabs */}
+        {!edit && !profileAllowed && canChangePassword && passwordAllowed && (
+          <Button variant="outline" onClick={() => { setEdit(true); setShowPasswordChange(true) }}>تغییر رمز عبور</Button>
+        )}
         {!edit ? (
           <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
             <div className="border-b border-gray-200 mb-6">
@@ -845,7 +862,7 @@ export default function ProfilePage() {
                       اطلاعات شخصی
                     </CardTitle>
                     {((viewer?.type === 'system' || viewer?.type === 'admin') || !userId) && (
-                      <Button onClick={() => setEdit(true)} variant="outline" size="sm" className="gap-2">
+                      <Button disabled={!profileAllowed} onClick={() => setEdit(true)} variant="outline" size="sm" className="gap-2">
                         <Edit2 className="h-4 w-4" />
                         ویرایش
                       </Button>
@@ -873,7 +890,7 @@ export default function ProfilePage() {
                         accept="image/*"
                         onChange={handleProfileImageUpload}
                         className="hidden"
-                        disabled={uploadingProfileImage}
+                        disabled={!profileAllowed || uploadingProfileImage}
                       />
                       {loadingProfileImage ? (
                         <div className="w-40 h-40 rounded-full bg-gray-200 flex items-center justify-center">
@@ -901,7 +918,9 @@ export default function ProfilePage() {
                           {((viewer?.type === 'system' || viewer?.type === 'admin') || (!userId && !user.accepted)) && (
                             <div 
                               className="absolute bottom-0 left-0 right-0 bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity duration-200 h-10 flex items-center justify-center cursor-pointer pointer-events-none group-hover:pointer-events-auto"
-                              onClick={handleProfileImageDelete}
+                              aria-disabled={!profileAllowed}
+                              style={!profileAllowed ? { filter: "grayscale(1)", cursor: "not-allowed" } : undefined}
+                              onClick={profileAllowed ? handleProfileImageDelete : undefined}
                             >
                               <Trash2 className="h-5 w-5 text-white" />
                             </div>
@@ -910,8 +929,10 @@ export default function ProfilePage() {
                       ) : (
                         <div 
                           className="relative w-40 h-40 rounded-full bg-gray-200 border-4 border-gray-300 flex items-center justify-center cursor-pointer overflow-hidden group"
+                          aria-disabled={!profileAllowed}
+                          style={!profileAllowed ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
                           onClick={() => {
-                            if (uploadingProfileImage) return;
+                            if (uploadingProfileImage || !profileAllowed) return;
                             profileImageInputRef.current?.click();
                           }}
                         >
@@ -985,7 +1006,7 @@ export default function ProfilePage() {
                       اطلاعات تماس
                     </CardTitle>
                     {((viewer?.type === 'system' || viewer?.type === 'admin') || !userId) && (
-                      <Button onClick={() => setEdit(true)} variant="outline" size="sm" className="gap-2">
+                      <Button disabled={!profileAllowed} onClick={() => setEdit(true)} variant="outline" size="sm" className="gap-2">
                         <Edit2 className="h-4 w-4" />
                         ویرایش
                       </Button>
@@ -1026,7 +1047,7 @@ export default function ProfilePage() {
                         اطلاعات ایثارگری
                       </CardTitle>
                       {(!userId || viewer?.type === 'system' || viewer?.type === 'admin') && (
-                        <Button onClick={() => setEdit(true)} variant="outline" size="sm" className="gap-2">
+                        <Button disabled={!profileAllowed} onClick={() => setEdit(true)} variant="outline" size="sm" className="gap-2">
                           <Edit2 className="h-4 w-4" />
                           ویرایش
                         </Button>
@@ -1083,7 +1104,7 @@ export default function ProfilePage() {
                     <Award className="h-12 w-12 mx-auto mb-4 text-gray-400" />
                     <p>اطلاعات ایثارگری ثبت نشده است.</p>
                     {(!userId || viewer?.type === 'system' || viewer?.type === 'admin') && (
-                      <Button onClick={() => setEdit(true)} variant="outline" size="sm" className="mt-4 gap-2">
+                      <Button disabled={!profileAllowed} onClick={() => setEdit(true)} variant="outline" size="sm" className="mt-4 gap-2">
                         <Edit2 className="h-4 w-4" />
                         ویرایش
                       </Button>
@@ -1133,7 +1154,7 @@ export default function ProfilePage() {
                                     size="sm"
                                     aria-label={`حذف مدرک ${index + 1}`}
                                     onClick={() => setPendingDocuments((documents) => documents.filter((item) => item.id !== document.id))}
-                                    disabled={uploading}
+                                    disabled={uploading || !documentsAllowed}
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </Button>
@@ -1152,7 +1173,7 @@ export default function ProfilePage() {
                                       : item));
                                   }}
                                   className="flex-1 h-11"
-                                  disabled={uploading}
+                                  disabled={uploading || !documentsAllowed}
                                 />
                                 <Input
                                   aria-label={index === 0 ? 'فایل مدرک' : `فایل مدرک ${index + 1}`}
@@ -1164,7 +1185,7 @@ export default function ProfilePage() {
                                     event.currentTarget.value = '';
                                   }}
                                   className="flex-1 h-11"
-                                  disabled={uploading}
+                                  disabled={uploading || !documentsAllowed}
                                 />
                               </div>
                               {document.files.length > 0 && (
@@ -1180,7 +1201,7 @@ export default function ProfilePage() {
                                         onClick={() => setPendingDocuments((documents) => documents.map((item) => item.id === document.id
                                           ? { ...item, files: item.files.filter((_, position) => position !== fileIndex), error: undefined }
                                           : item))}
-                                        disabled={uploading}
+                                        disabled={uploading || !documentsAllowed}
                                       >
                                         <X className="h-4 w-4" />
                                       </Button>
@@ -1196,7 +1217,7 @@ export default function ProfilePage() {
                               type="button"
                               variant="outline"
                               onClick={handleAddPendingDocument}
-                              disabled={uploading}
+                              disabled={uploading || !documentsAllowed}
                             >
                               <Plus className="h-4 w-4 ml-1" />
                               مدرک دیگر
@@ -1204,7 +1225,7 @@ export default function ProfilePage() {
                             <Button
                               type="button"
                               onClick={handleAddDocument}
-                              disabled={uploading}
+                              disabled={uploading || !documentsAllowed}
                               className="gap-2 h-11"
                             >
                               {uploading ? (
@@ -1235,6 +1256,7 @@ export default function ProfilePage() {
                       data={docs.filter(doc => doc.detail !== 'profile-image')}
                       tableName={canManageDocuments ? "user-doc" : undefined}
                       _showDeleteButton={canManageDocuments}
+                      disableDelete={() => !documentsAllowed}
                       options={documentOptions}
                       onRefresh={refreshDocuments}
                     />
@@ -1457,7 +1479,7 @@ export default function ProfilePage() {
                     پروژه‌های پیش‌فروش {fullName}
                   </CardTitle>
                   {canCreateForUser && (
-                    <Button className="gap-2" onClick={() => setCreatingPreselling(true)}>
+                    <Button className="gap-2" disabled={!can("presales.manage")} onClick={() => setCreatingPreselling(true)}>
                       <Plus className="w-4 h-4" />
                       ثبت پیش‌فروش جدید
                     </Button>
@@ -1573,7 +1595,7 @@ export default function ProfilePage() {
                     پرداخت‌های زمین
                   </CardTitle>
                   {canCreateForUser && (
-                    <Button className="gap-2" onClick={() => setCreatingTransaction('preselling')}>
+                    <Button className="gap-2" disabled={!can("payments.manage")} onClick={() => setCreatingTransaction('preselling')}>
                       <Plus className="w-4 h-4" />
                       ثبت رسید پرداخت جدید
                     </Button>
@@ -1592,6 +1614,7 @@ export default function ProfilePage() {
                       columns={transactionColumns}
                       data={transactions}
                       tableName="transaction"
+                      disableDelete={() => !can("payments.delete")}
                       onRefresh={refreshTransactions}
                       options={canManageTransactions
                         ? getTransactionOptions(
@@ -1613,7 +1636,7 @@ export default function ProfilePage() {
                     پرداخت‌های ساخت
                   </CardTitle>
                   {canCreateForUser && (
-                    <Button className="gap-2" onClick={() => setCreatingTransaction('final')}>
+                    <Button className="gap-2" disabled={!can("payments.manage")} onClick={() => setCreatingTransaction('final')}>
                       <Plus className="w-4 h-4" />
                       ثبت رسید پرداخت جدید
                     </Button>
@@ -1632,6 +1655,7 @@ export default function ProfilePage() {
                       columns={getFinalTransactionColumns()}
                       data={finalTransactions}
                       tableName="final-transaction"
+                      disableDelete={() => !can("payments.delete")}
                       onRefresh={refreshFinalTransactions}
                       options={canManageTransactions
                         ? getFinalTransactionOptions(
@@ -1690,7 +1714,7 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent className="pt-6">
               <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <fieldset disabled={!profileAllowed} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label className={LABEL_CLASS}><UserIcon className="h-4 w-4 inline ml-2" />نام</Label>
                     <Input name="name" value={form.name ?? ""} onChange={handleChange} className="h-11" />
@@ -1859,7 +1883,7 @@ export default function ProfilePage() {
                     handleSelect={handleSelect}
                   />
                 )}
-              </div>
+              </fieldset>
               
                 {/* Password Change Section for Administrative Users or Self */}
                 {canChangePassword && (
@@ -1874,6 +1898,7 @@ export default function ProfilePage() {
                           type="button" 
                           variant="outline" 
                           size="sm"
+                          disabled={!passwordAllowed}
                           onClick={() => setShowPasswordChange(!showPasswordChange)}
                           className="gap-2"
                         >
@@ -1923,7 +1948,7 @@ export default function ProfilePage() {
                           </div>
                         </div>
                         <div className="flex gap-2">
-                          <Button type="button" onClick={handlePasswordSubmit} className="flex-1 gap-2" disabled={isLoading}>
+                          <Button type="button" onClick={handlePasswordSubmit} className="flex-1 gap-2" disabled={isLoading || !passwordAllowed}>
                             <Lock className="h-4 w-4" />
                             {isLoading ? "در حال تغییر..." : "تغییر رمز عبور"}
                           </Button>
@@ -1949,7 +1974,7 @@ export default function ProfilePage() {
                 )}
                 
                 <div className="flex gap-3 pt-4 border-t">
-                  <Button type="submit" className="flex-1 gap-2 h-11">
+                  <Button disabled={!profileAllowed} type="submit" className="flex-1 gap-2 h-11">
                     <Save className="h-4 w-4" />
                     ذخیره تغییرات
                   </Button>
@@ -1973,7 +1998,7 @@ export default function ProfilePage() {
           </Card>
         )}
       </div>
-      {editingDocument && (
+      {editingDocument && documentsAllowed && (
         <DocumentEditDialog
           document={editingDocument}
           onClose={() => setEditingDocument(null)}

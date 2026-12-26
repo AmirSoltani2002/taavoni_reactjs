@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -111,8 +112,10 @@ export default function PreSellingCreate({
         }
     };
 
+    const { can } = usePermissions()
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!can("presales.manage")) return;
 
         if (!form.area || form.area <= 0) {
             toast.error('لطفا مساحت را وارد کنید');
@@ -241,7 +244,7 @@ export default function PreSellingCreate({
             </div>
 
             <div className="flex gap-3 pt-4">
-                <Button type="submit" disabled={isLoading} className="flex-1">
+                <Button type="submit" disabled={isLoading || !can("presales.manage")} className="flex-1">
                     {isLoading 
                         ? (isEdit ? 'در حال بروزرسانی...' : 'در حال ثبت...') 
                         : (isEdit ? 'بروزرسانی پیش‌فروش' : 'ثبت پیش‌فروش')}

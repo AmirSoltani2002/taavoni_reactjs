@@ -38,7 +38,10 @@ describe('System access management', () => {
     { type: 'admin', allowed: false },
     { type: 'free', allowed: false },
   ])('allows direct page access only to system, for a $type user', async ({ type, allowed }) => {
-    server.use(http.get(api_base_url + '/users/profile', () => HttpResponse.json({ id: 1, type })))
+    server.use(
+      http.get(api_base_url + '/users/profile', () => HttpResponse.json({ id: 1, type })),
+      http.get(api_base_url + '/access-management/admins', () => HttpResponse.json([])),
+    )
     render(<MemoryRouter><AccessManagement /></MemoryRouter>)
 
     if (allowed) {

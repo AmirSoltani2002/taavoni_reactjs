@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { getColumns, getTransactionOptions, type Transaction } from "./columns"
 import { DataTable } from "@/components/ui/data-table"
 import { getTable } from "@/general"
@@ -23,6 +24,7 @@ import { useNavigate } from "react-router-dom"
 
 export default function PresellingTransactionsList() {
     const navigate = useNavigate()
+    const { can } = usePermissions()
     const [data, setData] = useState<Transaction[]>([])
     const [userInfo, setUserInfo] = useState<User>()
     const [isLoading, setIsLoading] = useState(true)
@@ -195,7 +197,7 @@ export default function PresellingTransactionsList() {
                             <DialogTrigger asChild>
                                 <Button 
                                     className="gap-2 shadow-md"
-                                    disabled={!['admin', 'system'].includes(userInfo?.type || '') && !userInfo?.accepted}
+                                    disabled={!can("payments.manage") || (!['admin', 'system'].includes(userInfo?.type || '') && !userInfo?.accepted)}
                                     title={!['admin', 'system'].includes(userInfo?.type || '') && !userInfo?.accepted ? 'برای ثبت رسید پرداخت، ابتدا باید حساب کاربری شما تایید شود' : ''}
                                 >
                                     <Plus className="w-4 h-4" />
@@ -313,6 +315,7 @@ export default function PresellingTransactionsList() {
                             columns={getColumns()} 
                             data={filteredData} 
                             tableName="transaction"
+                            disableDelete={() => !can("payments.delete")}
                             onRefresh={refreshData}
                             options={getTransactionOptions(refreshData, userInfo, setEditingTransaction)}
                             exportFileName={['admin', 'system'].includes(userInfo?.type || '') ? 'preselling-transactions.xlsx' : undefined}

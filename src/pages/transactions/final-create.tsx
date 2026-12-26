@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions"
+import { refreshOnDenied } from "@/lib/access"
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +59,7 @@ export default function FinalTransactionCreate({
     isEdit = false,
 }: FinalTransactionCreateProps) {
     const isAdmin = ['admin', 'system'].includes(userInfo?.type || '');
+    const { can } = usePermissions()
     const paymentDetailsRequired = !isAdmin;
     const [form, setForm] = useState<FinalTransactionFormData>(() => ({
         ...initialState,
@@ -151,6 +154,7 @@ export default function FinalTransactionCreate({
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!can("payments.manage")) return;
 
         if (!form.amount || form.amount <= 0) {
             toast.error('لطفا مبلغ را وارد کنید');
@@ -209,7 +213,7 @@ export default function FinalTransactionCreate({
             formData.append('subProjectId', form.subProjectId.toString());
 
             if (isEdit && isAdmin) {
-                formData.append('isConfirmed', Boolean(form.isConfirmed).toString());
+                if (can("payments.approve")) formData.append('isConfirmed', Boolean(form.isConfirmed).toString());
                 formData.append('removeDocument', form.removeDocument.toString());
             }
 
@@ -221,6 +225,7 @@ export default function FinalTransactionCreate({
                 body: formData
             });
 
+            refreshOnDenied(response);
             if (response.ok) {
                 const data = await response.json();
                 if(data && data.id){
@@ -426,7 +431,8 @@ export default function FinalTransactionCreate({
                     <div className="flex items-center space-x-2 space-x-reverse">
                         <Checkbox
                             id="finalIsConfirmed"
-                            checked={Boolean(form.isConfirmed)}
+                            disabled={!can("payments.approve")}
+                            checked={can("payments.approve") && Boolean(form.isConfirmed)}
                             onCheckedChange={(checked) => {
                                 setForm((prev) => ({ ...prev, isConfirmed: checked as boolean }));
                             }}
@@ -435,6 +441,10 @@ export default function FinalTransactionCreate({
                             تایید شده
                         </Label>
                     </div>
+                )}
+
+                {isAdmin && !can("payments.approve") && (
+                    <p className="text-sm text-muted-foreground">این رسید پس از ذخیره در انتظار تأیید خواهد بود.</p>
                 )}
 
                 {/* File Upload */}
@@ -504,7 +514,7 @@ export default function FinalTransactionCreate({
             </div>
 
             <div className="flex gap-3 pt-4">
-                <Button type="submit" disabled={isLoading} className="flex-1">
+                <Button type="submit" disabled={isLoading || !can("payments.manage")} className="flex-1">
                     {isLoading ? (isEdit ? 'در حال ذخیره...' : 'در حال ثبت...') : (isEdit ? 'ذخیره تغییرات' : 'ثبت رسید پرداخت')}
                 </Button>
                 {onCancel && (

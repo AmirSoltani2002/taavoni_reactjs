@@ -1,3 +1,4 @@
+import type { Action } from "@/lib/access"
 import { type ColumnDef, type Row } from "@tanstack/react-table"
 import { Download, Eye, CheckCircle2, Pencil, XCircle } from "lucide-react"
 import { updateTableRow } from "@/general"
@@ -171,7 +172,7 @@ export const getColumns = (): ColumnDef<Transaction>[] => {
     return baseColumns;
 };
 
-export const getTransactionOptions = (onRefresh?: () => void, userInfo?: User, onEdit?: (transaction: Transaction) => void): ((transaction: Transaction) => { title: string | ReactNode; onClick: () => void }[]) => {
+export const getTransactionOptions = (onRefresh?: () => void, userInfo?: User, onEdit?: (transaction: Transaction) => void): ((transaction: Transaction) => { action?: Action; title: string | ReactNode; onClick: () => void }[]) => {
     const handleToggleConfirmation = async (transaction: Transaction, confirm: boolean) => {
         if (!transaction.id) return;
         
@@ -266,7 +267,7 @@ export const getTransactionOptions = (onRefresh?: () => void, userInfo?: User, o
     return (transaction: Transaction) => {
         const isConfirmed = transaction.isConfirmed ?? false;
         const hasDocument = transaction.document && transaction.id;
-        const options: { title: string | ReactNode; onClick: () => void }[] = [];
+        const options: { action?: Action; title: string | ReactNode; onClick: () => void }[] = [];
         
         // Add document view/download options if document exists
         if (hasDocument) {
@@ -301,6 +302,7 @@ export const getTransactionOptions = (onRefresh?: () => void, userInfo?: User, o
                             ویرایش تراکنش
                         </>
                     ),
+                    action: "payments.manage",
                     onClick: () => onEdit(transaction)
                 });
             }
@@ -312,6 +314,7 @@ export const getTransactionOptions = (onRefresh?: () => void, userInfo?: User, o
                             تایید
                         </>
                     ),
+                    action: "payments.approve",
                     onClick: () => handleToggleConfirmation(transaction, true)
                 });
             } else {
@@ -322,6 +325,7 @@ export const getTransactionOptions = (onRefresh?: () => void, userInfo?: User, o
                             رد تایید
                         </>
                     ),
+                    action: "payments.approve",
                     onClick: () => handleToggleConfirmation(transaction, false)
                 });
             }
@@ -428,7 +432,7 @@ export const getFinalTransactionColumns = (): ColumnDef<FinalTransaction>[] => {
     ];
 };
 
-export const getFinalTransactionOptions = (onRefresh?: () => void, userInfo?: User, onEdit?: (transaction: FinalTransaction) => void): ((transaction: FinalTransaction) => { title: string | ReactNode; onClick: () => void }[]) => {
+export const getFinalTransactionOptions = (onRefresh?: () => void, userInfo?: User, onEdit?: (transaction: FinalTransaction) => void): ((transaction: FinalTransaction) => { action?: Action; title: string | ReactNode; onClick: () => void }[]) => {
     const handleDownload = async (transaction: FinalTransaction) => {
         const documentFilename = transaction.document;
         const transactionId = transaction.id;
@@ -521,7 +525,7 @@ export const getFinalTransactionOptions = (onRefresh?: () => void, userInfo?: Us
     return (transaction: FinalTransaction) => {
         const isConfirmed = transaction.isConfirmed ?? false;
         const hasDocument = transaction.document && transaction.id;
-        const options: { title: string | ReactNode; onClick: () => void }[] = [];
+        const options: { action?: Action; title: string | ReactNode; onClick: () => void }[] = [];
         
         if (hasDocument) {
             options.push({
@@ -555,6 +559,7 @@ export const getFinalTransactionOptions = (onRefresh?: () => void, userInfo?: Us
                             ویرایش تراکنش
                         </>
                     ),
+                    action: "payments.manage",
                     onClick: () => onEdit(transaction)
                 });
             }
@@ -566,6 +571,7 @@ export const getFinalTransactionOptions = (onRefresh?: () => void, userInfo?: Us
                             تایید
                         </>
                     ),
+                    action: "payments.approve",
                     onClick: () => handleToggleConfirmation(transaction, true)
                 });
             } else {
@@ -576,6 +582,7 @@ export const getFinalTransactionOptions = (onRefresh?: () => void, userInfo?: Us
                             رد تایید
                         </>
                     ),
+                    action: "payments.approve",
                     onClick: () => handleToggleConfirmation(transaction, false)
                 });
             }

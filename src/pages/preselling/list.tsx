@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions"
 import { listColumns, type PreSelling } from "./columns"
 import { DataTable } from "@/components/ui/data-table"
 import { getTable } from "@/general"
@@ -21,6 +22,7 @@ import { UserSelect } from "@/components/user-select"
 import type { Transaction } from "../transactions/columns"
 
 export default function PreSellingList() {
+    const { can } = usePermissions()
     const [data, setData] = useState<PreSelling[]>([])
     const [userInfo, setUserInfo] = useState<User>()
     const [isLoading, setIsLoading] = useState(true)
@@ -229,7 +231,7 @@ export default function PreSellingList() {
                             <DialogTrigger asChild>
                                 <Button 
                                     className="gap-2 shadow-md"
-                                    disabled={!isAdmin && !userInfo?.accepted}
+                                    disabled={!can("presales.manage") || (!isAdmin && !userInfo?.accepted)}
                                     title={!isAdmin && !userInfo?.accepted ? 'برای ثبت پیش‌فروش، ابتدا باید حساب کاربری شما تایید شود' : ''}
                                     data-tour="create-preselling-button"
                                 >
@@ -339,6 +341,8 @@ export default function PreSellingList() {
                             tableName="pre-selling"
                             onRefresh={refreshData}
                             editComponent={EditComponent}
+                            disableEdit={() => !can("presales.manage")}
+                            disableDelete={() => !can("presales.delete")}
                             exportFileName={isAdmin ? 'preselling.xlsx' : undefined}
                         />
                     </div>

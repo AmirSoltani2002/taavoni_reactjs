@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions"
+import type { Action } from "@/lib/access"
 import { Building, ChevronDown, Home, User, Clipboard, CreditCard, KeyRound, LogOut, Crown, Award, BookOpen, ShieldCheck } from "lucide-react"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useEffect, useState } from "react";
@@ -25,6 +27,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import logo from '@/assets/logo-nobg.png';
 
 export function AppSidebar() {
+  const { can } = usePermissions()
   const location = useLocation();
   const navigate = useNavigate();
   const [items, setItems] = useState<{
@@ -32,6 +35,7 @@ export function AppSidebar() {
     options?: {
       title?: string;
       url?: string;
+      action?: Action;
     }[]
     url: string;
     icon: typeof Home
@@ -109,10 +113,12 @@ export function AppSidebar() {
             {
               title: "ایجاد ادمین جدید",
               url: '/users/create?type=admin',
+              action: 'admins.manage',
             },
             {
               title: "ایجاد کاربر جدید",
               url: '/users/create?type=other',
+              action: 'users.manage',
             },
             {
               title: "مشاهده همه کاربران",
@@ -129,6 +135,7 @@ export function AppSidebar() {
             {
               title: "ایجاد پروژه جدید",
               url: '/projects/create',
+              action: 'projects.manage',
             },
             {
               title: "مشاهده همه پروژه‌ها",
@@ -300,6 +307,7 @@ export function AppSidebar() {
                       ) : item.onClick ? (
                         <SidebarMenuButton 
                           isActive={isActive}
+                          disabled={!can("units.assign")}
                           onClick={item.onClick}
                           data-tour={item.title === "اعطای واحد به کاربر" ? "assign-unit" : undefined}
                           className={cn(
@@ -368,7 +376,11 @@ export function AppSidebar() {
                             const isSubActive = opt.url && location.pathname.startsWith(opt.url);
                             return (
                               <SidebarMenuSubItem key={idx}>
-                                <NavLink 
+                                {opt.action && !can(opt.action) ? (
+                                  <button disabled className="w-full px-4 py-2 text-start text-sm text-gray-400">
+                                    {opt.title}
+                                  </button>
+                                ) : <NavLink
                                   to={opt.url || '#'} 
                                   className={cn(
                                     "block px-4 py-2 rounded-md text-sm transition-all duration-200",
@@ -379,7 +391,7 @@ export function AppSidebar() {
                                   )}
                                 >
                                   {opt.title}
-                                </NavLink>
+                                </NavLink>}
                               </SidebarMenuSubItem>
                             );
                           })}
@@ -416,7 +428,7 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarFooter>
       <UserSelectDialog 
-        open={isAssignDialogOpen} 
+        open={isAssignDialogOpen && can("units.assign")}
         onOpenChange={setIsAssignDialogOpen} 
       />
     </Sidebar>

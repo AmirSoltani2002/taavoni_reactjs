@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions"
+import type { Action } from "@/lib/access"
 
 import {
   type CellContext,
@@ -51,10 +53,16 @@ interface DataTableProps<TData, TValue> {
   onRefresh?: () => void;
   editComponent?: React.ComponentType<{ initialValues: any; onSubmit: (values: any) => void; isEdit?: boolean }>;
   onClickRow?: (row: TData) => void;
+  disableEdit?: (row: TData) => boolean;
+  disableDelete?: (row: TData) => boolean;
   options?: {
+    disabled?: boolean;
+    action?: Action;
     title: string | React.ReactNode;
     onClick: (row: TData) => void;
   }[] | ((row: TData) => {
+    disabled?: boolean;
+    action?: Action;
     title: string | React.ReactNode;
     onClick: (row: TData) => void;
   }[])
@@ -72,17 +80,22 @@ export function DataTable<TData extends { id?: number }, TValue>({
   editComponent: EditComponent,
   onClickRow,
   options,
+  disableEdit,
+  disableDelete,
   _showDeleteButton = true,
   errorMessage,
   exportFileName,
 }: DataTableProps<TData, TValue>) {
+  const { can } = usePermissions()
+  const disabled = (option: { disabled?: boolean; action?: Action }) =>
+    option.disabled || (option.action && !can(option.action))
   const tableRef = useRef<HTMLTableElement>(null);
   // Add actions column if tableName and id are present
   const hasId = data.length > 0 && data[0].id !== undefined;
   const [deleteRow, setDeleteRow] = useState<TData | null>(null);
   const [editRow, setEditRow] = useState<TData | null>(null);
   const EditElement = useMemo(() => {
-    if(!EditComponent || !editRow){
+    if(!EditComponent || !editRow || disableEdit?.(editRow)){
       return undefined;
     } else {
       return <div className="fixed overflow-auto inset-0 z-50 flex items-center justify-center bg-black/40" 
@@ -109,7 +122,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
           </div>
         </div>;
     }
-  }, [EditComponent, editRow]);
+  }, [EditComponent, editRow, disableEdit]);
   const [sorting, setSorting] = useState<SortingState>([]);
 
   // Enable sorting for all columns by default, except actions column
@@ -135,13 +148,13 @@ export function DataTable<TData extends { id?: number }, TValue>({
     const showMenu = totalActions > 1;
     
     return (
-      <div className="flex gap-2">
+      <div className="flex gap-2" onClick={event => event.stopPropagation()}>
         {!showMenu ? (
           // Show buttons directly if only one action
           <>
             {EditComponent && (
               <>
-                <Button aria-label="ویرایش" size="sm" variant="outline" onClick={(e) => {
+                <Button disabled={disableEdit?.(row.original)} aria-label="ویرایش" size="sm" variant="outline" onClick={(e) => {
                   e.stopPropagation();
                   setEditRow(row.original);
                 }}><Pencil /></Button>
@@ -151,6 +164,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
             {rowOptions && rowOptions.map((op, index) => (
               <Button 
                 key={index}
+                disabled={disabled(op)}
                 size="sm" 
                 variant="outline" 
                 onClick={(e) => {
@@ -161,7 +175,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
                 {op.title}
               </Button>
             ))}
-            {_showDeleteButton && <Button aria-label="حذف" size="sm" variant="destructive" onClick={(e) => {
+            {_showDeleteButton && <Button disabled={disableDelete?.(row.original)} aria-label="حذف" size="sm" variant="destructive" onClick={(e) => {
               e.stopPropagation();
               setDeleteRow(row.original);
             }}><Trash2 /></Button>}
@@ -178,7 +192,8 @@ export function DataTable<TData extends { id?: number }, TValue>({
               <div className="space-y-1">
                 {EditComponent && (
                   <Button 
-                    variant="ghost" 
+                    variant="ghost"
+                    disabled={disableEdit?.(row.original)}
                     className="w-full justify-start"
                     size="sm"
                     onClick={(e) => {
@@ -194,6 +209,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
                 {rowOptions && rowOptions.map((op, index) => (
                   <Button 
                     key={index}
+                    disabled={disabled(op)}
                     variant="ghost"
                     className="w-full justify-start"
                     size="sm"
@@ -209,6 +225,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
                 {_showDeleteButton && (
                   <Button 
                     variant="ghost"
+                    disabled={disableDelete?.(row.original)}
                     className="w-full justify-start text-destructive hover:text-destructive"
                     size="sm"
                     onClick={(e) => {
@@ -367,13 +384,13 @@ export function DataTable<TData extends { id?: number }, TValue>({
                 </ContextMenuTrigger>
                 <ContextMenuContent>
                   {EditComponent && (
-                    <ContextMenuItem onClick={(e) => {
+                    <ContextMenuItem disabled={disableEdit?.(row.original)} onClick={(e) => {
                       e.stopPropagation();
                       setEditRow(row.original);
                     }}>ویرایش</ContextMenuItem>
                   )}
                   {EditElement}
-                  {_showDeleteButton && <ContextMenuItem style={{color: 'red'}} onClick={(e) => {
+                  {_showDeleteButton && <ContextMenuItem disabled={disableDelete?.(row.original)} className="text-red-600 data-[disabled]:grayscale" onClick={(e) => {
                     e.stopPropagation();
                     setDeleteRow(row.original);
                   }}>
@@ -381,7 +398,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
                   </ContextMenuItem>}
                   {options && (typeof options === 'function'
                     ? options(row.original).map((op, index) => (
-                        <ContextMenuItem key={index} onClick={(e) => {
+                        <ContextMenuItem disabled={disabled(op)} className="data-[disabled]:grayscale" key={index} onClick={(e) => {
                           e.stopPropagation();
                           op.onClick(row.original);
                         }}>
@@ -389,7 +406,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
                         </ContextMenuItem>
                       ))
                     : options.map((op, index) => (
-                        <ContextMenuItem key={index} onClick={(e) => {
+                        <ContextMenuItem disabled={disabled(op)} className="data-[disabled]:grayscale" key={index} onClick={(e) => {
                           e.stopPropagation();
                           op.onClick(row.original);
                         }}>
@@ -415,7 +432,7 @@ export function DataTable<TData extends { id?: number }, TValue>({
           )}
         </TableBody>
       </Table>
-      {(tableName && deleteRow) && <Dialog open>
+      {(tableName && deleteRow && !disableDelete?.(deleteRow)) && <Dialog open>
         <DialogContent showCloseButton>
           <DialogTitle>حذف رکورد</DialogTitle>
           <div>آیا مطمئن هستید؟</div>

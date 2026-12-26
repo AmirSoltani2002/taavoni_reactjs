@@ -42,7 +42,7 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
     getTable('users/profile', setViewer, false);
   }, []);
   const [searchParams] = useSearchParams();
-  const urlType = searchParams.get("type");
+  const urlType = isEdit ? initialValues?.type ?? null : searchParams.get("type");
   const FIELDS = useMemo(() => {
     const fields: {
       title?: string;
@@ -119,7 +119,7 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
         hideWhenNotAdmin: true,
       }
     ];
-    if(urlType !== 'admin') {
+    if(urlType !== 'admin' && urlType !== 'system') {
       fields.push({
         title: 'نوع عضویت',
         name: 'type',
@@ -148,6 +148,7 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isEdit && !canEditIdentifier) return;
     const hasValidRegularType = REGULAR_USER_TYPE_OPTIONS.some(option => option.value === form.type);
     const isAdministrativeType = urlType === 'admin' || urlType === 'system';
     if (!isEdit && !isAdministrativeType && !hasValidRegularType) {
@@ -160,14 +161,18 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
       Object.entries(form).filter(([, value]) => value !== ''),
     ) as Partial<User>;
     
-    if (isEdit) delete cleanedForm.password;
+    if (!isEdit && (urlType === 'admin' || urlType === 'system')) cleanedForm.type = urlType;
+    if (isEdit) {
+      delete cleanedForm.password;
+      delete cleanedForm.accepted;
+    }
     delete cleanedForm.identifier;
     if (canEditIdentifier) cleanedForm.identifier = identifier;
 
     if (onSubmit) {
       onSubmit(cleanedForm as User);
     } else {
-      postTable(canEditIdentifier ? 'users/admin' : 'users', cleanedForm, () => {
+      postTable('users/admin', cleanedForm, () => {
         toast.success('کاربر با موفقیت ایجاد شد');
         setIdentifierInput('');
         // Reset form - create new object and ensure string fields are empty strings (not undefined) for controlled inputs
@@ -221,7 +226,7 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
             </div>
           )}
         </div>
-        <Button type="submit" className="w-full mt-4">{`${isEdit ? 'تغییر' : 'افزودن'} ${NAME_TO_DISPLAY}`}</Button>
+        <Button type="submit" disabled={!isEdit && !canEditIdentifier} className="w-full mt-4">{`${isEdit ? 'تغییر' : 'افزودن'} ${NAME_TO_DISPLAY}`}</Button>
       </form>
     </div>
   );
