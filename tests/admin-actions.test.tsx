@@ -28,6 +28,22 @@ function settings() {
 }
 
 describe('Admin actions', () => {
+  it('shows only the full name in the list and selection while loading permissions by ID', async () => {
+    const user = settings()
+    const selector = await screen.findByRole('combobox')
+    await user.click(selector)
+    await user.click(await screen.findByRole('option', { name: 'مریم احمدی' }))
+    expect(selector).toHaveTextContent(/^مریم احمدی$/)
+    const toggle = await screen.findByRole('switch', { name: title })
+    expect(toggle).toBeChecked()
+    toggle.focus()
+    await user.keyboard(' ')
+    expect(toggle).not.toBeChecked()
+    await user.keyboard(' ')
+    expect(toggle).toBeChecked()
+    expect(screen.getByRole('button', { name: 'ذخیره تغییرات' })).toBeDisabled()
+  })
+
   it('starts without an admin, describes each switch, and saves only on demand', async () => {
     const saves: unknown[] = []
     const user = settings()

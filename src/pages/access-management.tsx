@@ -90,7 +90,7 @@ export default function AccessManagement() {
           </SelectTrigger>
           <SelectContent>
             {admins.map(admin => <SelectItem key={admin.id} value={String(admin.id)}>
-              {admin.name} {admin.lastName} ({admin.id})
+              {admin.name} {admin.lastName}
             </SelectItem>)}
           </SelectContent>
         </Select>
@@ -106,6 +106,7 @@ export default function AccessManagement() {
                 <p id={action.key + "-description"} className="text-sm leading-6 text-muted-foreground">{action.description}</p>
               </div>
               <Switch dir="ltr" id={action.key} aria-describedby={action.key + "-description"}
+                className="data-[state=checked]:bg-green-600 data-[state=unchecked]:bg-red-600 dark:data-[state=unchecked]:bg-red-600"
                 disabled={saving} checked={!disabled.includes(action.key)}
                 onCheckedChange={enabled => setDisabled(previous => enabled
                   ? previous.filter(key => key !== action.key) : [...previous, action.key])} />
