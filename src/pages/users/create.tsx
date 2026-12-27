@@ -101,8 +101,9 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
       {
         title: 'تلفن همراه',
         name: 'mobile',
-        isRequired: true,
-        hideWhenNotAdmin: true,
+        type: 'tel',
+        isRequired: !isEdit,
+        hideWhenNotAdmin: !isEdit,
       },
       {
         title: 'نشانی',
@@ -130,7 +131,7 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
       });
     }
     return fields;
-  }, [urlType]);
+  }, [urlType, isEdit]);
   useEffect(() => {
     if ((urlType === 'admin' || urlType === 'system') && !form.type) {
       setForm((prev) => ({ ...prev, type: urlType }));
@@ -165,6 +166,7 @@ export default function UserCreate({ initialValues, onSubmit, isEdit }: UserCrea
     if (isEdit) {
       delete cleanedForm.password;
       delete cleanedForm.accepted;
+      if (initialValues?.mobile && form.mobile === '') cleanedForm.mobile = null;
     }
     delete cleanedForm.identifier;
     if (canEditIdentifier) cleanedForm.identifier = identifier;

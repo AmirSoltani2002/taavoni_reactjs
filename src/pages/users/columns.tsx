@@ -89,7 +89,7 @@ export type User = {
     frontPresenceType?: FrontPresenceType | null;
     frontPresenceMonths?: number | null;
     lastName?: string
-    mobile?: string;
+    mobile?: string | null;
     name?: string;
     nationalCard?: string;
     nationalNumber?: string;
